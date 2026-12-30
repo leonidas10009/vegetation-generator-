@@ -2,6 +2,30 @@
 
 **Estudio 3D procedural de vegetación fotorrealista y de fantasía** (68 especies en 11 categorías), construido con Three.js 0.147 y empaquetado como aplicación de escritorio nativa para Windows con **Tauri v2 (Rust + WebView2)**.
 
+![Herbario vivo STUDIO — Quercus robur en interfaz de estudio](docs/previews/01_studio_roble.jpg)
+
+---
+
+## Galería de vistas previas
+
+| Árboles monumentales | Detalle de corteza fibrosa |
+| :---: | :---: |
+| ![Secuoya gigante](docs/previews/02_secuoya_gigante.jpg)<br>***Sequoiadendron giganteum*** — Fuste acanalado de 25 m y copa alta | ![Corteza Secuoya macro](docs/previews/03_secuoya_corteza_macro.jpg)<br>**Macro PBR** — Pliegues verticales tipo «tubos de órgano» y corteza fibrosa |
+
+| Biomas áridos y sabana | Flora del desierto |
+| :---: | :---: |
+| ![Baobab africano](docs/previews/04_baobab_africano.jpg)<br>***Adansonia digitata*** — Tronco multilobulado, copa palmeada y frutos colgantes | ![Cactus saguaro](docs/previews/05_cactus_saguaro.jpg)<br>***Carnegiea gigantea*** — 16 costillas en fase, cuellos basales y corona floral |
+
+| Fantasía y bosque encantado | Micología fotorrealista |
+| :---: | :---: |
+| ![Bosque encantado bioluminiscente](docs/previews/06_fantasia_bosque_encantado.jpg)<br>***Arbor helixia*** — Escena nocturna con setas bioluminiscentes y zarcillos arcanos | ![Amanita muscaria](docs/previews/07_hongos_amanita.jpg)<br>***Amanita muscaria*** — Sombreros barnizados, láminas, musgo y desenfoque DSLR |
+
+| Vegetación acuática | Estados Corrompido / Purificación |
+| :---: | :---: |
+| ![Nenúfar blanco](docs/previews/08_acuaticas_nenufar.jpg)<br>***Nymphaea alba*** — Flores flotantes sobre estanque reflectante | ![Ola de purificación](docs/previews/09_purificacion_corrompido.jpg)<br>**Ola de recuperación animada** — Transición *Corrompido → Sano* exportable a GLB |
+
+---
+
 ## Ejecución rápida
 
 ### 1. Aplicación de escritorio Windows (portable, 3,48 MB)
@@ -63,6 +87,7 @@ python build_desktop.py
 |---|---|
 | `src/` | Código fuente modular del generador botánico, shaders PBR, exportadores y estudio UI |
 | `src-tauri/` | Backend nativo Rust / Tauri v2 (menús de estudio, diálogos Win32 de guardado/apertura, icono embebido) |
+| `docs/previews/` | Imágenes de vista previa del estudio y de las distintas familias botánicas |
 | `lib/` | Three.js 0.147 y cargadores/exportadores (licencia MIT, ver `lib/LICENSE-three.txt`) |
 | `build.py` | Empaquetador de `src/` → `index.html` |
 | `build_desktop.py` | Compilador automático de `HerbarioVivoStudio.exe` portable y modo `--dev` |

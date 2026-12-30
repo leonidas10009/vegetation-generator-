@@ -1,0 +1,12 @@
+# Artefactos de compilación Rust / Tauri (no versionar)
+src-tauri/target/
+src-tauri/gen/schemas/
+desktop_dist/
+
+# Temporales de Python, sistema y editores
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

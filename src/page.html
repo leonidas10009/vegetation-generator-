@@ -1,0 +1,371 @@
+<title>Herbario vivo Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Estudio procedural fotorrealista de vegetación 3D estilo SpeedTree: 68 especies, crecimiento, corrupción/purificación, multi-LOD, Billboard Impostor, MaterialX OpenPBR y exportación a Unity, Unreal 5, Godot 4, Blender y Mitsuba 3.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&display=swap">
+<style>
+/* SpeedTree / 3D Studio 3-pane workspace (dark charcoal default + optional light herbarium theme) */
+:root{
+  --bg:#0e1116; --panel:#161b22; --panel2:#1c232d; --fg:#e6edf3; --muted:#8b97a6; --line:#28313e;
+  --accent:#38c17a; --accent-fg:#08160f; --accent-soft:rgba(56,193,122,.16); --field:#10141b;
+  --glass:rgba(16,20,27,.82); --glass-line:rgba(255,255,255,.11); --ink:#eef4fa; --ink2:#98a6b5;
+  --ui:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --latin:'Newsreader','Iowan Old Style',Georgia,serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --claude-height:36px; --claude-font-family:var(--ui); --claude-color:var(--fg); --claude-background:var(--panel);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#e9ede6; --panel:#f6f8f3; --panel2:#edf1ea; --fg:#17241b; --muted:#56655a; --line:#cfd8ca;
+  --accent:#2a6b3c; --accent-fg:#f6faf3; --accent-soft:rgba(42,107,60,.12); --field:#ffffff;
+  --glass:rgba(246,245,238,.90); --glass-line:#c9c8bb; --ink:#1d241e; --ink2:#59625a;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);font-size:13px}
+#app{height:100%;display:flex;flex-direction:column;min-height:0}
+
+/* Top Studio Toolbar */
+claude-header,#studioBar{display:flex;align-items:center;gap:8px;flex:none;min-height:44px;padding:4px 12px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+#studioBar::-webkit-scrollbar{display:none}
+.brand{display:flex;align-items:center;gap:7px;margin-right:4px;flex:none}
+.brand h1{font:italic 500 19px/1 var(--latin);margin:0;white-space:nowrap}
+.badge{font-size:10px;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.tb-sep{width:1px;height:20px;background:var(--line);flex:none;margin:0 2px}
+.tb-group{display:flex;align-items:center;gap:4px;flex:none}
+.tb-lbl{font-size:11px;color:var(--muted);margin-right:2px;white-space:nowrap}
+.tb-btn{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--fg);white-space:nowrap;cursor:pointer}
+.tb-btn:hover{border-color:var(--accent)}
+.tb-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.tb-stats{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px 8px;white-space:nowrap;flex:none}
+
+/* Main 3-Pane Studio Workspace */
+main{flex:1;display:flex;min-height:0;overflow:hidden}
+#leftDock{width:264px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+#viewportWrap{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+#stage{position:relative;flex:1;min-width:0;min-height:0;background:#111720}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#panel{width:316px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+
+/* Dock Tabs & Headers */
+.dock-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel2);border-bottom:1px solid var(--line);flex:none}
+.dock-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;padding:8px 6px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+.dock-tabs button:hover{color:var(--fg)}
+.dock-tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600;background:var(--panel)}
+.dock-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px}
+.dock-body::-webkit-scrollbar{width:7px}
+.dock-body::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+
+/* Left Library & Search */
+.search-box{padding:10px 10px 6px;border-bottom:1px solid var(--line);flex:none;background:var(--panel)}
+#spSearch{width:100%;font:inherit;font-size:12.5px;background:var(--field);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+#spSearch:focus{outline:none;border-color:var(--accent)}
+.cat-bar{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.cat-pill{background:var(--field);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;color:var(--muted);cursor:pointer}
+.cat-pill:hover{border-color:var(--accent);color:var(--fg)}
+.cat-pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+h2{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 9px}
+h3{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:12px 0 6px}
+h3:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.chip{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12px;line-height:1.25}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+
+/* Outliner (SpeedTree / Blender Parts Hierarchy) */
+.out-actions{display:flex;gap:6px;margin-bottom:8px}
+.out-actions button{flex:1;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:11.5px}
+.out-actions button:hover{border-color:var(--accent)}
+.out-item{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:6px;border:1px solid transparent;font-size:12px}
+.out-item:hover{background:var(--panel2);border-color:var(--line)}
+.out-item input{accent-color:var(--accent);margin:0;width:14px;height:14px}
+.out-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out-tris{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.out-tag{font-size:10px;padding:1px 5px;border-radius:4px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+
+/* Right Inspector Sections */
+.insp-head{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel2);flex:none}
+.insp-section{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.insp-section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.primary{width:100%;background:var(--accent);color:var(--accent-fg);border:0;border-radius:7px;padding:8px 12px;font-weight:600;font-size:13px}
+.primary:hover{filter:brightness(1.06)}
+.seedrow{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
+#seed{width:92px;margin-left:auto;font-family:var(--mono);font-size:12px;background:var(--field);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:3px 7px;text-align:right}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--field);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+.seg button{background:transparent;border:0;border-radius:5px;padding:5px 4px;font-size:12px;white-space:nowrap;color:var(--muted)}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-top:9px}
+.ctl label{font-size:12.5px}
+.ctl output{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.ctl input{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:2px 0}
+.check{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:12.5px}
+.check input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.save{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.save button{background:var(--field);border:1px solid var(--line);border-radius:7px;padding:7px 6px;font-size:12px}
+.save button:hover{border-color:var(--accent)}
+.packrow{display:flex;align-items:center;gap:8px;margin:10px 0 8px;font-size:12.5px}
+.packrow select{flex:1;font:inherit;font-size:12px;background:var(--field);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.note{color:var(--muted);font-size:11.5px;line-height:1.45;margin:8px 0 0}
+
+/* Viewport Floating HUD (Camera Presets, Botanical Label, Toast, Loading) */
+#camBar{position:absolute;top:10px;right:12px;display:flex;gap:4px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--glass-line);border-radius:8px;padding:3px;z-index:5}
+#camBar button{background:transparent;border:0;border-radius:5px;padding:4px 8px;font-size:11.5px;color:var(--ink)}
+#camBar button:hover{background:var(--accent-soft);color:var(--accent)}
+#lodBanner{position:absolute;top:10px;left:12px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--accent);color:var(--accent);font-family:var(--mono);font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:7px;z-index:5;pointer-events:none}
+#label{position:absolute;left:12px;bottom:12px;background:var(--glass);backdrop-filter:blur(8px);color:var(--ink);padding:9px 13px 8px;border:1px solid var(--glass-line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.28);max-width:calc(100% - 24px);pointer-events:none}
+#latin{font:italic 500 20px/1.15 var(--latin)}
+#common{font-size:11.5px;color:var(--ink2);margin-top:2px}
+#label dl{display:flex;gap:14px;margin:7px 0 0;padding-top:6px;border-top:1px solid var(--glass-line)}
+#label dt{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)}
+#label dd{margin:1px 0 0;font-family:var(--mono);font-size:12px;font-weight:600;white-space:nowrap}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:24px;z-index:10}
+#loading span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-weight:500}
+#loading.error span{border-radius:10px;max-width:420px;line-height:1.5;border-color:#e05252}
+#toast{position:absolute;right:12px;bottom:12px;background:var(--panel);border:1px solid var(--accent);border-radius:7px;padding:7px 12px;max-width:65%;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);z-index:12}
+
+/* Bottom Studio Timeline HUD (SpeedTree / Blender style) */
+#timelineBar{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line)}
+#tlMode{display:flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:2px;flex:none}
+#tlMode button{background:transparent;border:0;border-radius:4px;padding:3px 8px;font-size:11.5px;color:var(--muted)}
+#tlMode button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+#tlScrub{flex:1;accent-color:var(--accent);min-width:80px}
+#tlVal{font-family:var(--mono);font-size:11.5px;color:var(--muted);min-width:44px;text-align:right}
+
+@media (max-width:980px){
+  #leftDock{width:215px}
+  #panel{width:270px}
+}
+@media (max-width:760px){
+  main{flex-direction:column}
+  #leftDock{display:none}
+  #viewportWrap{flex:none;height:52%}
+  #panel{width:100%;flex:1;border-left:0;border-top:1px solid var(--line)}
+  #camBar,#label dl{display:none}
+}
+</style>
+<div id="app">
+  <claude-header id="studioBar">
+    <div class="brand">
+      <h1>Herbario vivo</h1>
+      <span class="badge">STUDIO</span>
+    </div>
+    <span class="tb-sep"></span>
+    <div class="tb-group" id="viewShading" role="group" aria-label="Sombreado">
+      <span class="tb-lbl">Vista</span>
+      <button type="button" class="tb-btn" data-s="pbr" aria-pressed="true">PBR</button>
+      <button type="button" class="tb-btn" data-s="stylized" aria-pressed="false">Estilizado</button>
+      <button type="button" class="tb-btn" data-s="normals" aria-pressed="false">Normales</button>
+      <button type="button" class="tb-btn" data-s="wire" aria-pressed="false">Malla</button>
+    </div>
+    <span class="tb-sep"></span>
+    <div class="tb-group" id="viewLOD" role="group" aria-label="Nivel de detalle">
+      <span class="tb-lbl">LOD</span>
+      <button type="button" class="tb-btn" data-l="lod0" aria-pressed="true">LOD0</button>
+      <button type="button" class="tb-btn" data-l="lod1" aria-pressed="false">LOD1</button>
+      <button type="button" class="tb-btn" data-l="lod2" aria-pressed="false">LOD2</button>
+      <button type="button" class="tb-btn" data-l="billboard" aria-pressed="false">Billboard</button>
+    </div>
+    <span class="tb-sep"></span>
+    <div class="tb-group">
+      <button type="button" class="tb-btn" id="saveRecipe" title="Guardar receta JSON reproducible">Guardar JSON</button>
+      <button type="button" class="tb-btn" id="loadRecipe" title="Cargar receta JSON">Cargar JSON</button>
+      <input type="file" id="recipeFile" accept=".json" hidden>
+    </div>
+    <span class="tb-stats" id="hudStats">…</span>
+    <div class="seg" id="mode" role="group" aria-label="Escena" style="width:154px;flex:none">
+      <button type="button" data-v="ejemplar">Ejemplar</button>
+      <button type="button" data-v="paisaje">Paisaje</button>
+    </div>
+    <button type="button" class="tb-btn" id="themeToggle" title="Cambiar tema Oscuro / Claro">Claro</button>
+  </claude-header>
+
+  <main>
+    <!-- LEFT DOCK: Species Library (68 species + search + category pills) & SpeedTree Parts Outliner -->
+    <aside id="leftDock">
+      <div class="dock-tabs" id="leftTabs" role="tablist">
+        <button type="button" role="tab" data-pane="libPane" aria-selected="true" id="libTabBtn">Biblioteca</button>
+        <button type="button" role="tab" data-pane="outlinerPane" aria-selected="false">Outliner</button>
+      </div>
+      <div id="libPane" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div class="search-box">
+          <input id="spSearch" type="search" placeholder="Buscar especie o nombre científico…" autocomplete="off">
+          <div class="cat-bar" id="catFilters"></div>
+        </div>
+        <div class="dock-body" id="species" aria-label="Especie"></div>
+      </div>
+      <div id="outlinerPane" class="dock-body" hidden>
+        <div class="out-actions">
+          <button type="button" id="outShowAll">Mostrar todo</button>
+          <button type="button" id="outOnlyPlant">Solo planta</button>
+        </div>
+        <div id="outlinerList"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE: 3D Stage + Camera Presets + Bottom Studio Timeline -->
+    <div id="viewportWrap">
+      <div id="stage">
+        <canvas id="gl" tabindex="0"></canvas>
+        <div id="lodBanner" hidden>Previsualizando LOD</div>
+        <div id="camBar" role="group" aria-label="Cámara rápida">
+          <button type="button" data-cam="frame">Encuadrar</button>
+          <button type="button" data-cam="front">Frente</button>
+          <button type="button" data-cam="macro">Macro</button>
+          <button type="button" data-cam="side">Perfil</button>
+          <button type="button" data-cam="top">Cenital</button>
+        </div>
+        <div id="label">
+          <div id="latin">Quercus robur</div>
+          <div id="common">Roble · Fagaceae</div>
+          <dl>
+            <div><dt id="mHeightK">Altura</dt><dd id="mHeight">…</dd></div>
+            <div><dt id="mLeavesK">Hojas</dt><dd id="mLeaves">…</dd></div>
+            <div><dt>Triángulos</dt><dd id="mTris">…</dd></div>
+            <div><dt>Ejemplar</dt><dd id="mSeed">…</dd></div>
+          </dl>
+        </div>
+        <div id="loading" role="status"><span id="loadingText">Preparando el estudio…</span></div>
+        <div id="toast" role="status" hidden></div>
+      </div>
+
+      <!-- Bottom Studio Timeline HUD -->
+      <div id="timelineBar">
+        <div id="tlMode" role="group" aria-label="Canal de animación">
+          <button type="button" data-tl="growth" aria-pressed="true">Crecimiento</button>
+          <button type="button" data-tl="recover" aria-pressed="false">Purificación</button>
+          <button type="button" data-tl="wind" aria-pressed="false">Viento</button>
+        </div>
+        <button type="button" class="tb-btn" id="tlPlay">▶</button>
+        <input id="tlScrub" type="range" min="0" max="1" step="0.005" value="1">
+        <span id="tlVal">100 %</span>
+        <button type="button" class="tb-btn" id="tlLoop" aria-pressed="false" title="Repetir en bucle">Bucle</button>
+        <button type="button" class="tb-btn" id="tlReset" title="Reiniciar canal">Reset</button>
+      </div>
+    </div>
+
+    <!-- RIGHT INSPECTOR DOCK (Tabbed SpeedTree-style Inspector) -->
+    <aside id="panel">
+      <div class="insp-head">
+        <button type="button" class="primary" id="regen">Cultivar otro ejemplar</button>
+        <label class="seedrow">Semilla / Ejemplar <input id="seed" type="number" min="0" max="999999" inputmode="numeric"></label>
+      </div>
+      <div class="dock-tabs" id="inspTabs" role="tablist">
+        <button type="button" role="tab" data-tab="tabShape" aria-selected="true">Forma</button>
+        <button type="button" role="tab" data-tab="tabState" aria-selected="false">Estado</button>
+        <button type="button" role="tab" data-tab="tabEnv" aria-selected="false">Ambiente</button>
+        <button type="button" role="tab" data-tab="tabExport" aria-selected="false">Exportar</button>
+      </div>
+
+      <!-- TAB 1: Forma + Enredaderas -->
+      <div id="tabShape" class="dock-body">
+        <div class="insp-section">
+          <h2>Morfología</h2>
+          <div class="ctl"><label for="size">Tamaño</label><output for="size"></output><input id="size" type="range" min="0.6" max="1.35" step="0.05"></div>
+          <div class="ctl"><label for="density">Frondosidad</label><output for="density"></output><input id="density" type="range" min="0.25" max="1.5" step="0.05"></div>
+          <div class="ctl"><label for="chaos">Irregularidad</label><output for="chaos"></output><input id="chaos" type="range" min="0.1" max="1.8" step="0.05"></div>
+          <div class="ctl"><label for="droop" id="droopLabel">Caída de las ramas</label><output for="droop"></output><input id="droop" type="range" min="-0.3" max="0.8" step="0.05"></div>
+        </div>
+        <div class="insp-section" id="vineBlock" hidden>
+          <h2>Objeto a trepar</h2>
+          <div class="chips" id="support"></div>
+          <input type="file" id="model" accept=".glb,.gltf,.obj" hidden>
+          <p class="note">Toca el soporte en la vista para plantar semillas manuales. «Mi modelo» admite .glb u .obj.</p>
+          <label class="check"><input type="checkbox" id="onlyManual"> Crecer solo desde mis semillas</label>
+          <div class="save" style="margin-top:8px"><button type="button" id="clearSeeds" disabled style="grid-column:1/-1">Quitar semillas</button></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Estado vital (Marchito/Corrompido/Purificar) & Crecimiento -->
+      <div id="tabState" class="dock-body" hidden>
+        <div class="insp-section" id="healthBlock">
+          <h2>Estado y recuperación</h2>
+          <div class="seg" id="health" role="group" aria-label="Estado vital">
+            <button type="button" data-v="sano">Sano</button>
+            <button type="button" data-v="marchito">Marchito</button>
+            <button type="button" data-v="corrompido">Corrompido</button>
+          </div>
+          <div id="recoverControls" hidden>
+            <div class="ctl"><label for="recover">Recuperación</label><output for="recover">0 %</output><input id="recover" type="range" min="0" max="1" step="0.005" value="0"></div>
+            <div class="save" style="margin-top:10px">
+              <button type="button" id="playRecover">Purificar</button>
+              <button type="button" id="resetRecover">Marchitar (0 %)</button>
+            </div>
+            <label class="check"><input type="checkbox" id="loopRecover"> Repetir recuperación en bucle</label>
+          </div>
+        </div>
+        <div class="insp-section" id="growthBlock">
+          <h2>Crecimiento</h2>
+          <div class="ctl"><label for="age">Desarrollo</label><output for="age">100 %</output><input id="age" type="range" min="0" max="1" step="0.005" value="1"></div>
+          <div class="save" style="margin-top:10px">
+            <button type="button" id="play">Ver crecer</button>
+            <button type="button" id="resetAge">Maduro (100 %)</button>
+          </div>
+          <label class="check"><input type="checkbox" id="loopAge"> Repetir animación en bucle</label>
+        </div>
+      </div>
+
+      <!-- TAB 3: Ambiente, Luz y Cámara -->
+      <div id="tabEnv" class="dock-body" hidden>
+        <div class="insp-section">
+          <h2>Entorno y clima</h2>
+          <div class="seg" id="season" role="group" aria-label="Estación">
+            <button type="button" data-v="primavera">Primavera</button>
+            <button type="button" data-v="verano">Verano</button>
+            <button type="button" data-v="otono">Otoño</button>
+            <button type="button" data-v="invierno">Invierno</button>
+          </div>
+          <div class="ctl"><label for="hour">Hora del día</label><output for="hour"></output><input id="hour" type="range" min="0" max="23.9" step="0.1"></div>
+          <div class="ctl"><label for="wind">Viento</label><output for="wind"></output><input id="wind" type="range" min="0" max="2.5" step="0.05"></div>
+        </div>
+        <div class="insp-section">
+          <h2>Render y calidad</h2>
+          <div class="seg" id="quality" role="group" aria-label="Calidad">
+            <button type="button" data-v="baja">Ligera</button>
+            <button type="button" data-v="media">Media</button>
+            <button type="button" data-v="alta">Alta</button>
+            <button type="button" data-v="ultra">Ultra</button>
+          </div>
+          <label class="check"><input type="checkbox" id="spin"> Girar la cámara sola</label>
+          <label class="check"><input type="checkbox" id="dof"> Desenfocar el fondo (Bokeh)</label>
+          <label class="check"><input type="checkbox" id="ssao"> Oclusión ambiental (SSAO)</label>
+        </div>
+      </div>
+
+      <!-- TAB 4: Exportación Multi-LOD, Packs por Motor, MaterialX y Mitsuba 3 -->
+      <div id="tabExport" class="dock-body" hidden>
+        <div class="insp-section" id="saveBlock">
+          <h2>Exportación rápida</h2>
+          <label class="check" style="margin:0 0 7px"><input type="checkbox" id="exportAnim" checked> Animaciones GLB (crecimiento, viento y recuperación)</label>
+          <label class="check" style="margin:0 0 10px"><input type="checkbox" id="exportLODs" checked> Incluir LOD0–LOD2 + Billboard Impostor</label>
+          <div class="save">
+            <button type="button" id="savePhoto">Foto (PNG)</button>
+            <button type="button" id="saveModel">Modelo 3D (GLB)</button>
+            <button type="button" id="saveMultiLOD">GLB Multi-LOD</button>
+            <button type="button" id="saveMtlx">MaterialX (.mtlx)</button>
+            <button type="button" id="saveMitsuba" style="grid-column:1/-1">Escena Mitsuba 3 (.zip)</button>
+          </div>
+        </div>
+        <div class="insp-section">
+          <h2>Pack por motor (LOD + PBR)</h2>
+          <div class="packrow" style="margin-top:0">
+            <label for="engineTarget">Motor</label>
+            <select id="engineTarget">
+              <option value="unity">Unity (glTFast + LODGroup)</option>
+              <option value="unreal5">Unreal Engine 5 (ORM + NormalDX)</option>
+              <option value="godot4">Godot 4 (GLB + ORM + HLOD)</option>
+              <option value="blender4">Blender 4+ (GLB + MaterialX)</option>
+              <option value="obj">OBJ + MTL + Texturas PBR</option>
+            </select>
+          </div>
+          <button type="button" class="primary" id="savePack">Pack motor (.zip)</button>
+          <p class="note">Incluye LOD0/LOD1/LOD2 + Billboard Impostor de 3 vistas con atlas RGBA/Normal sin halos, texturas PBR empaquetadas (ORM y NormalDX/GL) y scripts listos para cada motor.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>

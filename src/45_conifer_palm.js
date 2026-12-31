@@ -92,6 +92,22 @@ function growPine(C) {
     const t = rng.pick(tips);
     plant.add('fruit', 0, orient(V3().copy(t.p).add(V3(rng.jit(0.2), -0.12, rng.jit(0.2))), V3(rng.jit(0.4), 1, rng.jit(0.4)), V3(1, 0, 0), rng() * 6, rng.range(0.9, 1.5)), lin(season === 'primavera' ? '#8aa04a' : '#c89a6a'), clamp((t.birth ?? 0.65) + 0.18 + rng() * 0.08, 0.7, 0.88));
   }
+  /* Gymnosperm spring pollination: golden-yellow male pollen strobili (conos masculinos) at shoot tips */
+  if (season === 'primavera') {
+    const pB = new Builder();
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * TAU;
+      lathe(pB, new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.014, 0, Math.sin(a) * 0.014), [[0.001, 0], [0.009, 0.01], [0.008, 0.024], [0.001, 0.03]], 6, rgb('#e8cc38'), 1);
+    }
+    const pGeo = pB.build();
+    plant.pool('pollen_cone', [pGeo], solidMaterial(H, { rough: 0.78 }));
+    const nPol = Math.min(tips.length, C.detail === 'baja' ? 40 : 110);
+    for (let i = 0; i < nPol; i++) {
+      const t = tips[(i * 3) % tips.length];
+      const cp = V3().copy(t.p).add(V3(rng.jit(0.25), rng.range(0.02, 0.16), rng.jit(0.25)));
+      plant.add('pollen_cone', 0, orient(cp, V3(rng.jit(0.35), 1, rng.jit(0.35)), V3(1, 0, 0), rng() * TAU, rng.range(0.85, 1.3)), new THREE.Color(1, 1, 1), clamp((t.birth ?? 0.6) + 0.14, 0.6, 0.86));
+    }
+  }
 }
 
 /* ---------- Italian cypress: scale sprays on a noisy spindle ---------- */
@@ -220,10 +236,37 @@ function growPalm(C) {
       }
     }
   }
-  if (season !== 'invierno') {
+  if (season === 'primavera') {
+    /* Spring flowering stage (Phoenix dactylifera): creamy-ivory panicles of palm blossoms emerging beneath the crown */
+    const flB = new Builder();
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 * TAU;
+      blade(flB, orient(V3(Math.cos(a) * 0.004, 0, Math.sin(a) * 0.004), V3(Math.cos(a) * 0.6, 0.5, Math.sin(a) * 0.6), UP), { len: 0.014, wid: 0.009, seg: 2, prof: PROFILE.ovate, color: rgb('#f8f2d4') });
+    }
+    const flGeo = flB.build(); flGeo.userData.flowers = 3;
+    plant.pool('flower', [flGeo], makeMaterial({ rough: 0.62, treeH: H, trans: 0.45, side: THREE.DoubleSide }));
+    for (let c = 0; c < 6; c++) {
+      const a = c / 6 * TAU + rng.jit(0.4);
+      const out = V3(Math.cos(a), 0, Math.sin(a));
+      const from = V3().copy(crown).addScaledVector(out, R * 0.9).add(V3(0, -0.08, 0));
+      const to = V3().copy(from).addScaledVector(out, rng.range(0.45, 0.78)).add(V3(0, rng.range(-0.18, 0.05), 0));
+      const stalk = bezier3(from, V3().copy(from).addScaledVector(out, 0.35).add(V3(0, 0.28, 0)), V3().copy(to).add(V3(0, 0.22, 0)), to, 7);
+      tube(rachis, stalk, stalk.map(() => 0.014), 5, { color: () => rgb('#c8cc78') });
+      for (let j = 0; j < 12; j++) {
+        const e = V3().copy(to).add(V3(rng.jit(0.22), -rng.range(0.14, 0.48), rng.jit(0.22)));
+        const strand = bezier3(to, V3().copy(to).lerp(e, 0.25).add(V3(0, 0.04, 0)), V3().copy(e).add(V3(0, 0.16, 0)), e, 5);
+        if (C.detail !== 'baja') tube(rachis, strand, strand.map(() => 0.0035), 3, { color: () => rgb('#e6dfa8') });
+        const nf = C.detail === 'baja' ? 3 : 8;
+        for (let q = 0; q < nf; q++) {
+          const s = alongPath(strand, lerp(0.2, 1, q / nf));
+          plant.add('flower', 0, orient(V3().copy(s.p).add(rng.unit().multiplyScalar(0.012)), V3(rng.jit(0.5), 1, rng.jit(0.5)), V3(1, 0, 0), rng() * TAU, rng.range(0.85, 1.25) * boot), new THREE.Color(1, 1, 1));
+        }
+      }
+    }
+  } else if (season !== 'invierno') {
     const dateGeo = makeFruit([[0.001, -0.052], [0.014, -0.045], [0.019, -0.028], [0.015, -0.01], [0.004, -0.001]], 7, WHITE);
     plant.pool('fruit', [dateGeo], solidMaterial(H, { rough: 0.4 }));
-    const fruitCol = season === 'primavera' ? ['#b9c25a', '#c9c86a'] : season === 'verano' ? ['#e8a314', '#f0b622', '#d98a10'] : ['#9c3f12', '#b8561a', '#6e2a10', '#d07a1c'];
+    const fruitCol = season === 'verano' ? ['#e8a314', '#f0b622', '#d98a10'] : ['#9c3f12', '#b8561a', '#6e2a10', '#d07a1c'];
     for (let c = 0; c < 7; c++) {
       const a = c / 7 * TAU + rng.jit(0.4);
       const out = V3(Math.cos(a), 0, Math.sin(a));

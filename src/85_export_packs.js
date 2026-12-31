@@ -59,7 +59,8 @@ function dilateRGBA(data, W, H, passes = 16) {
 
 /* ---------- 3-View Crossed Billboard Impostor (LOD3: 12 triangles + 1536x512 Albedo & Normal Atlas) ---------- */
 async function captureBillboardImpostor(targetPlant = plant) {
-  const { root } = exportTree(false, targetPlant);
+  const exp = exportTree(false, targetPlant);
+  const { root } = exp;
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   if (box.isEmpty()) box.set(V3(-0.5, 0, -0.5), V3(0.5, 1, 0.5));
@@ -158,7 +159,7 @@ async function captureBillboardImpostor(targetPlant = plant) {
     renderer.setClearColor(prevCol, prevAlpha);
     rt.dispose();
     nrmMat.dispose();
-    disposeGroup(root);
+    exp.dispose();
   }
 
   /* Pull-push RGB dilation into transparent border pixels for clean mipmaps in Unity / Unreal / Godot */

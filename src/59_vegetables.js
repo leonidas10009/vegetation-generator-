@@ -147,13 +147,21 @@ function growTomato(C) {
     }
   }
 
-  /* hanging fruit trusses nestled inside lush foliage */
+  /* hanging fruit trusses (summer/autumn) or abundant golden star flower racemes (spring flowering stage) */
   if (season !== 'invierno') {
     for (const st of fruitSites) {
-      if (season === 'primavera' && rng() < 0.45) {
-        for (let f = 0; f < 4; f++) {
-          const fp = V3().copy(st.p).addScaledVector(st.out, 0.06 + f * 0.025).add(V3(rng.jit(0.02), -0.02 - f * 0.018, rng.jit(0.02)));
-          plant.add('flower', 0, orient(fp, V3(st.out.x, -0.6, st.out.z), UP, rng() * TAU, rng.range(0.85, 1.2)), new THREE.Color(1, 1, 1), 0.56 + f * 0.04);
+      if (season === 'primavera') {
+        const trLen = rng.range(0.11, 0.18) * S;
+        const end = V3().copy(st.p).addScaledVector(st.out, trLen * 0.72).add(V3(0, -trLen * 0.58, 0));
+        const trPts = bezier3(st.p, V3().copy(st.p).addScaledVector(st.out, trLen * 0.45).add(V3(0, 0.02, 0)), V3().copy(end).add(V3(0, trLen * 0.3, 0)), end, 6);
+        tube(stemB, trPts, trPts.map(() => 0.0032 * S), 4, { birth: [0.42 + st.u * 0.14, 0.58 + st.u * 0.14], color: () => stemCol });
+        const nf = rng.int(5, 8);
+        for (let f = 0; f < nf; f++) {
+          const t = lerp(0.22, 0.98, f / Math.max(1, nf - 1));
+          const sp = alongPath(trPts, t);
+          const side = V3().crossVectors(UP, st.out).normalize().multiplyScalar((f % 2 ? 1 : -1) * 0.018 * S);
+          const fp = V3().copy(sp.p).add(side).add(V3(0, -0.01 * S, 0));
+          plant.add('flower', 0, orient(fp, V3(st.out.x + rng.jit(0.35), -0.55, st.out.z + rng.jit(0.35)), UP, rng() * TAU, rng.range(0.95, 1.35)), new THREE.Color(1, 1, 1), clamp(0.56 + st.u * 0.14 + t * 0.1, 0.54, 0.86));
         }
         continue;
       }
@@ -161,18 +169,21 @@ function growTomato(C) {
       const end = V3().copy(st.p).addScaledVector(st.out, trLen * 0.65).add(V3(0, -trLen * 0.82, 0));
       const trPts = bezier3(st.p, V3().copy(st.p).addScaledVector(st.out, trLen * 0.45).add(V3(0, 0.02, 0)), V3().copy(end).add(V3(0, trLen * 0.4, 0)), end, 7);
       tube(stemB, trPts, trPts.map(() => 0.0038 * S), 5, { birth: [0.44 + st.u * 0.14, 0.6 + st.u * 0.14], color: () => stemCol });
-      const nf = season === 'primavera' ? 2 : rng.int(3, 5);
+      const nf = rng.int(3, 5);
       for (let j = 0; j < nf; j++) {
         const t = lerp(0.32, 0.98, j / Math.max(1, nf - 1));
         const sp = alongPath(trPts, t);
         const side = V3().crossVectors(UP, st.out).normalize().multiplyScalar((j % 2 ? 1 : -1) * 0.028 * S);
         const pos = V3().copy(sp.p).add(side).add(V3(0, -0.008 * S, 0));
         const sc = lerp(1.12, 0.72, t) * S * rng.range(0.88, 1.12);
-        const col = season === 'primavera' ? lin('#84b838')
-          : (t > 0.82 && rng() < 0.45) ? lin('#e88a28')
+        const col = (t > 0.82 && rng() < 0.45) ? lin('#e88a28')
           : (t > 0.9 && rng() < 0.35) ? lin('#98ba3c')
           : lin(rng.pick(['#ffffff', '#ffe8dc', '#ffded4']));
         plant.add('fruit', 0, orient(pos, V3(rng.jit(0.22), 1, rng.jit(0.22)), V3(1, 0, 0), rng() * TAU, sc), col, clamp(0.64 + st.u * 0.14 + t * 0.1, 0.62, 0.88));
+      }
+      if (season === 'verano' && st.u > 0.65 && rng() < 0.5) {
+        const fp = V3().copy(end).add(V3(rng.jit(0.02), -0.015 * S, rng.jit(0.02)));
+        plant.add('flower', 0, orient(fp, V3(st.out.x, -0.6, st.out.z), UP, rng() * TAU, rng.range(0.85, 1.15)), new THREE.Color(1, 1, 1), 0.76);
       }
     }
   }
@@ -215,14 +226,15 @@ function growPepper(C) {
     }));
   });
 
-  /* small white drooping pepper flowers */
+  /* white star pepper blossoms with pale golden-green anthers */
   const flB = new Builder();
   for (let k = 0; k < 5; k++) {
     const a = k / 5 * TAU;
-    blade(flB, orient(V3(), V3(Math.cos(a), 0.25, Math.sin(a)), UP), { len: 0.016 * S, wid: 0.009 * S, seg: 3, prof: PROFILE.ovate, cup: 0.25, color: rgb('#f8f6ee') });
+    blade(flB, orient(V3(), V3(Math.cos(a), 0.25, Math.sin(a)), UP), { len: 0.021 * S, wid: 0.011 * S, seg: 3, prof: PROFILE.ovate, cup: 0.25, color: rgb('#fcfaf2') });
   }
+  lathe(flB, new THREE.Matrix4(), [[0.0038 * S, 0], [0.003 * S, 0.007 * S], [0.0008, 0.01 * S]], 6, rgb('#d8e25c'), 1);
   const flGeo = flB.build(); flGeo.userData.flowers = 1;
-  plant.pool('flower', [flGeo], makeMaterial({ rough: 0.65, treeH: H, trans: 0.55, side: THREE.DoubleSide }));
+  plant.pool('flower', [flGeo], makeMaterial({ rough: 0.62, treeH: H, trans: 0.62, side: THREE.DoubleSide }));
 
   /* lush bushy dichotomous pepper canopy */
   const forks = [];
@@ -255,12 +267,23 @@ function growPepper(C) {
           plant.add('leaf', rng.int(0, 3), orient(sp.p, ld, UP, rng.jit(0.35), rng.range(0.75, 1.25)), lin(rng.pick(leafPal)).multiplyScalar(1.32));
         }
       }
-      if (season === 'primavera' || season === 'verano') {
+      if (season === 'primavera') {
+        for (const uF of [0.46, 0.68, 0.86]) {
+          const fp = alongPath(pts, uF).p.addScaledVector(o2, 0.022 * S).add(V3(0, -0.008 * S, 0));
+          plant.add('flower', 0, orient(fp, V3(o2.x, -0.45, o2.z), UP, rng() * TAU, rng.range(0.95, 1.3)), new THREE.Color(1, 1, 1));
+        }
+      } else if (season === 'verano') {
         plant.add('flower', 0, orient(alongPath(pts, 0.78).p, V3(o2.x, -0.5, o2.z), UP, rng() * TAU, 1), new THREE.Color(1, 1, 1));
       }
     }
   }
-  if (season !== 'invierno') {
+  if (season === 'primavera') {
+    for (let i = 0; i < forks.length; i++) {
+      const f = forks[i];
+      const fp = V3().copy(f.p).addScaledVector(f.out, 0.028 * S).add(V3(0, -0.01 * S, 0));
+      plant.add('flower', 0, orient(fp, V3(f.out.x, -0.5, f.out.z), UP, rng() * TAU, rng.range(1.0, 1.32)), new THREE.Color(1, 1, 1));
+    }
+  } else if (season !== 'invierno') {
     for (let i = 0; i < forks.length; i++) {
       const f = forks[i];
       const poolK = kinds[i % kinds.length];
@@ -349,19 +372,24 @@ function growEggplant(C) {
       const la = a + k * GOLDEN;
       plant.add('leaf', rng.int(0, 3), orient(sp.p, V3(Math.cos(la), rng.range(-0.08, 0.5) - C.droop * 0.4, Math.sin(la)), UP, rng.jit(0.35), rng.range(0.76, 1.22)), lin(rng.pick(leafPal)).multiplyScalar(1.3));
     }
-    if (season !== 'invierno') {
+    if (season === 'primavera') {
+      for (const uF of [0.42, 0.64, 0.84]) {
+        const fa = a + (uF - 0.6) * 1.4 + rng.jit(0.4);
+        const fd = V3(Math.cos(fa), 0, Math.sin(fa));
+        const fp = alongPath(pts, uF).p.addScaledVector(fd, 0.05 * S);
+        plant.add('flower', 0, orient(fp, V3(fd.x, -0.25, fd.z), UP, rng() * TAU, rng.range(0.95, 1.32)), new THREE.Color(1, 1, 1));
+      }
+    } else if (season !== 'invierno') {
       const fSpot = alongPath(pts, rng.range(0.36, 0.6)).p;
-      if (season === 'primavera' || i % 2 === 0) {
+      if (i % 2 === 0) {
         const fp = alongPath(pts, 0.78).p.addScaledVector(out, 0.05 * S);
         plant.add('flower', 0, orient(fp, V3(out.x, -0.35, out.z), UP, rng() * TAU, 1), new THREE.Color(1, 1, 1));
       }
-      if (season !== 'primavera' || i < 2) {
-        const pos = V3().copy(fSpot).addScaledVector(out, 0.042 * S).add(V3(0, -0.02 * S, 0));
-        const sc = rng.range(0.86, 1.16) * S * (season === 'primavera' ? 0.62 : 1);
-        const M = orient(pos, V3(out.x * 0.24, 1, out.z * 0.24), V3(1, 0, 0), rng() * TAU, sc);
-        plant.add('fruit', 0, M, new THREE.Color(1, 1, 1));
-        plant.add('calyx', 0, M, new THREE.Color(1, 1, 1));
-      }
+      const pos = V3().copy(fSpot).addScaledVector(out, 0.042 * S).add(V3(0, -0.02 * S, 0));
+      const sc = rng.range(0.86, 1.16) * S;
+      const M = orient(pos, V3(out.x * 0.24, 1, out.z * 0.24), V3(1, 0, 0), rng() * TAU, sc);
+      plant.add('fruit', 0, M, new THREE.Color(1, 1, 1));
+      plant.add('calyx', 0, M, new THREE.Color(1, 1, 1));
     }
   }
 }
@@ -416,9 +444,11 @@ function growPumpkin(C) {
     plant.info.fruits++;
   };
 
-  addOnePumpkin(V3(-0.04 * S, 0.02 * S, 0.03 * S), 0.235 * S, 0.275 * S, rng() * TAU, 0.56);
-  if (C.density > 0.72) {
-    addOnePumpkin(V3(0.35 * S, 0.015 * S, -0.14 * S), 0.16 * S, 0.19 * S, rng() * TAU, 0.68);
+  if (season !== 'primavera') {
+    addOnePumpkin(V3(-0.04 * S, 0.02 * S, 0.03 * S), 0.235 * S, 0.275 * S, rng() * TAU, 0.56);
+    if (C.density > 0.72) {
+      addOnePumpkin(V3(0.35 * S, 0.015 * S, -0.14 * S), 0.16 * S, 0.19 * S, rng() * TAU, 0.68);
+    }
   }
 
   /* rich emerald rounded broad pumpkin leaves (no milky sheen) */
@@ -475,10 +505,10 @@ function growPumpkin(C) {
         }
         tube(stemB, tPts, tPts.map(() => 0.0018 * S), 3, { color: () => vineCol });
       }
-      if (season !== 'invierno' && k === 2) {
-        const fPos = V3().copy(sp.p).add(V3(Math.cos(sideA) * 0.05 * S, 0.13 * S, Math.sin(sideA) * 0.05 * S));
+      if (season === 'primavera' ? (k % 2 === 0) : (season !== 'invierno' && k === 2)) {
+        const fPos = V3().copy(sp.p).add(V3(Math.cos(sideA) * 0.05 * S, rng.range(0.11, 0.18) * S, Math.sin(sideA) * 0.05 * S));
         tube(stemB, [sp.p, fPos], [0.005 * S, 0.004 * S], 4, { color: () => vineCol });
-        plant.add('flower', 0, orient(fPos, V3(Math.cos(sideA) * 0.3, 1, Math.sin(sideA) * 0.3), V3(1, 0, 0), rng() * TAU, rng.range(0.85, 1.15)), new THREE.Color(1, 1, 1));
+        plant.add('flower', 0, orient(fPos, V3(Math.cos(sideA) * 0.35, 1, Math.sin(sideA) * 0.35), V3(1, 0, 0), rng() * TAU, rng.range(0.9, 1.25)), new THREE.Color(1, 1, 1));
       }
     }
   }
@@ -557,6 +587,42 @@ function growCarrot(C) {
       const fa = f / 8 * TAU;
       const fd = V3().copy(pc.dir).add(V3(rng.jit(0.22), 0.3 + Math.sin(fa) * 0.28, Math.cos(fa) * 0.35)).normalize();
       plant.add('leaf', rng.int(0, 3), orient(pc.base, fd, UP, rng.jit(0.4), rng.range(0.62, 0.92)), lin(rng.pick(leafPal)).multiplyScalar(1.28));
+    }
+  }
+
+  /* Spring flowering stage (Daucus carota): tall slender stalks crowned with lacy white compound umbels */
+  if (season === 'primavera') {
+    const umbB = new Builder();
+    const nFl = C.detail === 'baja' ? 14 : 26;
+    for (let k = 0; k < nFl; k++) {
+      const r = Math.sqrt((k + 0.5) / nFl) * 0.042 * S;
+      const a = k * GOLDEN;
+      const y = 0.008 * S * (1 - (r / (0.042 * S)) ** 2 * 0.65);
+      const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+      if (k % 2 === 0) tube(umbB, [V3(0, -0.012 * S, 0), V3(px, y - 0.002 * S, pz)], [0.0009 * S, 0.0005 * S], 3, { color: () => rgb('#4a7c24') });
+      const fCol = k === 0 ? rgb('#6e1e38') : rgb('#f7f6ec');
+      for (let p = 0; p < 5; p++) {
+        const pa = p / 5 * TAU + a;
+        blade(umbB, orient(V3(px, y, pz), V3(Math.cos(pa), 0.18, Math.sin(pa)), UP), { len: 0.0068 * S, wid: 0.0046 * S, seg: 2, prof: PROFILE.obovate, color: fCol });
+      }
+    }
+    const umbGeo = umbB.build(); umbGeo.userData.flowers = nFl;
+    plant.pool('flower', [umbGeo], makeMaterial({ rough: 0.65, treeH: 1.0, trans: 0.55, flutter: 0.05, side: THREE.DoubleSide }));
+    const nStalks = Math.min(nCarrots, C.detail === 'baja' ? 3 : 5);
+    for (let i = 0; i < nStalks; i++) {
+      const t = nStalks === 1 ? 0.5 : i / (nStalks - 1);
+      const p0 = V3(lerp(-0.22, 0.22, t) * S, 0.09 * S, rng.jit(0.04 * S));
+      const hSt = rng.range(0.36, 0.54) * S;
+      const top = V3(p0.x + rng.jit(0.08 * S), p0.y + hSt, p0.z + rng.jit(0.07 * S));
+      const sPts = bezier3(p0, V3().copy(p0).lerp(top, 0.35).add(V3(rng.jit(0.03 * S), 0, rng.jit(0.03 * S))), V3().copy(p0).lerp(top, 0.72), top, 8);
+      tube(stemB, sPts, sPts.map((_, q) => lerp(0.0045, 0.0022, q / 8) * S), 5, { birth: [0.35, 0.65], color: () => rgb('#3f761c') });
+      plant.add('flower', 0, orient(top, V3(rng.jit(0.18), 1, rng.jit(0.18)), V3(1, 0, 0), rng() * TAU, rng.range(0.9, 1.25)), new THREE.Color(1, 1, 1));
+      /* secondary lateral umbel */
+      const mid = alongPath(sPts, 0.62).p;
+      const sa = rng() * TAU;
+      const subTop = V3(mid.x + Math.cos(sa) * 0.075 * S, mid.y + 0.11 * S, mid.z + Math.sin(sa) * 0.075 * S);
+      tube(stemB, [mid, subTop], [0.0024 * S, 0.0014 * S], 4, { birth: [0.48, 0.68], color: () => rgb('#488222') });
+      plant.add('flower', 0, orient(subTop, V3(Math.cos(sa) * 0.25, 1, Math.sin(sa) * 0.25), V3(1, 0, 0), rng() * TAU, rng.range(0.62, 0.82)), new THREE.Color(1, 1, 1));
     }
   }
 }
@@ -649,6 +715,40 @@ function growCabbage(C) {
   if (C.density > 0.9) {
     addHead(V3(0.36 * S, 0.018 * S, -0.22 * S), S * 0.68, 0.16);
   }
+
+  /* Spring flowering stage (Brassica oleracea): bolting floral raceme with 4-petal yellow cruciform blossoms */
+  if (season === 'primavera') {
+    const flB = new Builder();
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * TAU + 0.4;
+      blade(flB, orient(V3(0, 0, 0), V3(Math.cos(a), 0.22, Math.sin(a)), UP), { len: 0.014 * S, wid: 0.0085 * S, seg: 2, prof: PROFILE.obovate, cup: 0.18, color: rgb('#f6d224') });
+    }
+    lathe(flB, new THREE.Matrix4(), [[0.0022 * S, 0], [0.0018 * S, 0.004 * S], [0.0005, 0.006 * S]], 5, rgb('#9ea81e'), 1);
+    const flGeo = flB.build(); flGeo.userData.flowers = 1;
+    plant.pool('flower', [flGeo], makeMaterial({ rough: 0.58, treeH: 1.0, trans: 0.6, flutter: 0.04, side: THREE.DoubleSide }));
+    const boltB = plant.wood('stalk', makeMaterial({ rough: 0.72, treeH: 1.0, side: THREE.FrontSide }));
+    const boltCol = rgb('#6c9450');
+    const nRac = C.detail === 'baja' ? 3 : 5;
+    for (let r = 0; r < nRac; r++) {
+      const a = r * GOLDEN + rng.jit(0.3);
+      const isMain = r === 0;
+      const p0 = V3(isMain ? 0 : Math.cos(a) * 0.04 * S, 0.18 * S, isMain ? 0 : Math.sin(a) * 0.04 * S);
+      const hR = (isMain ? 0.36 : rng.range(0.22, 0.32)) * S;
+      const spread = isMain ? 0.02 * S : rng.range(0.08, 0.16) * S;
+      const p3 = V3(p0.x + Math.cos(a) * spread, p0.y + hR, p0.z + Math.sin(a) * spread);
+      const pts = bezier3(p0, V3().copy(p0).lerp(p3, 0.38).add(V3(0, 0.04 * S, 0)), V3().copy(p0).lerp(p3, 0.72), p3, 8);
+      tube(boltB, pts, pts.map((_, q) => lerp(isMain ? 0.009 : 0.0055, 0.0022, q / 8) * S), 6, { cap: true, birth: [0.42, 0.68], color: () => boltCol });
+      const nf = isMain ? 16 : 10;
+      for (let f = 0; f < nf; f++) {
+        const u = lerp(0.38, 1.0, f / Math.max(1, nf - 1));
+        const sp = alongPath(pts, u);
+        const fa = a + f * GOLDEN;
+        const fd = V3(Math.cos(fa) * 0.75, 0.65, Math.sin(fa) * 0.75).normalize();
+        const fp = V3().copy(sp.p).addScaledVector(fd, 0.018 * S);
+        plant.add('flower', 0, orient(fp, fd, UP, rng() * TAU, rng.range(0.85, 1.2)), new THREE.Color(1, 1, 1), clamp(0.62 + u * 0.2, 0.6, 0.85));
+      }
+    }
+  }
 }
 
 /* ---------- 7. Brócoli (Brassica oleracea var. italica) ---------- */
@@ -727,6 +827,34 @@ function growBroccoli(C) {
     headB.tagSprout(fStart, lerp(0.46, 0.82, q), tip);
   }
   plant.info.fruits = 1;
+
+  /* Spring flowering stage: broccoli florets burst into bright golden-yellow 4-petal cruciform flowers */
+  if (season === 'primavera') {
+    const flB = new Builder();
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * TAU + 0.35;
+      blade(flB, orient(V3(), V3(Math.cos(a), 0.24, Math.sin(a)), UP), { len: 0.0125 * S, wid: 0.0075 * S, seg: 2, prof: PROFILE.obovate, cup: 0.16, color: rgb('#f8d628') });
+    }
+    lathe(flB, new THREE.Matrix4(), [[0.002 * S, 0], [0.0016 * S, 0.0038 * S], [0.0005, 0.0055 * S]], 5, rgb('#a4b020'), 1);
+    const flGeo = flB.build(); flGeo.userData.flowers = 1;
+    plant.pool('flower', [flGeo], makeMaterial({ rough: 0.56, treeH: 1.0, trans: 0.6, flutter: 0.04, side: THREE.DoubleSide }));
+    const nBl = C.detail === 'baja' ? 38 : 78;
+    for (let i = 0; i < nBl; i++) {
+      const q = Math.sqrt((i + 0.5) / nBl);
+      const a = i * GOLDEN + rng.jit(0.22);
+      const phi = q * 1.12;
+      const dir = V3(Math.sin(phi) * Math.cos(a), Math.cos(phi), Math.sin(phi) * Math.sin(a)).normalize();
+      const extraH = rng() < 0.28 ? rng.range(0.025, 0.075) * S : 0.008 * S;
+      const fp = V3().copy(headCenter).addScaledVector(dir, domeR * rng.range(1.06, 1.2) + extraH);
+      fp.y -= domeR * 0.2 * q * q;
+      if (extraH > 0.02 * S) {
+        const bPos = V3().copy(headCenter).addScaledVector(dir, domeR * 0.92);
+        bPos.y -= domeR * 0.2 * q * q;
+        tube(stalkB, [bPos, fp], [0.0022 * S, 0.0014 * S], 4, { birth: [0.58, 0.72], color: () => stalkCol });
+      }
+      plant.add('flower', 0, orient(fp, dir, UP, rng() * TAU, rng.range(0.85, 1.25)), new THREE.Color(1, 1, 1), clamp(0.64 + q * 0.18, 0.62, 0.86));
+    }
+  }
 }
 
 /* ---------- 8. Maíz dulce (Zea mays — Sweet Corn Stand with Prominent Exposed Golden Kernel Ears) ---------- */
@@ -762,6 +890,19 @@ function growCorn(C) {
   const huskB = plant.wood('husk', leafMaterial('parallel', H, { rough: 0.75, trans: 0.55, flutter: 0.02, groundAO: 0 }));
   const silkB = plant.wood('silk', makeMaterial({ rough: 0.58, sheen: 0.45, sheenRough: 0.55, sheenColor: 0xe8b464, treeH: H, side: THREE.DoubleSide }));
 
+  /* Spring flowering stage (antesis): golden pollen-bearing tassel spikelets */
+  if (season === 'primavera') {
+    const flB = new Builder();
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 * TAU;
+      blade(flB, orient(V3(Math.cos(a) * 0.002 * S, 0, Math.sin(a) * 0.002 * S), V3(Math.cos(a) * 0.45, -1, Math.sin(a) * 0.45), UP), {
+        len: 0.015 * S, wid: 0.0055 * S, seg: 2, prof: PROFILE.elliptic, color: rgb('#f6d43c'),
+      });
+    }
+    const flGeo = flB.build(); flGeo.userData.flowers = 3;
+    plant.pool('flower', [flGeo], makeMaterial({ rough: 0.62, treeH: H, trans: 0.55, flutter: 0.08, side: THREE.DoubleSide }));
+  }
+
   const nStalks = Math.round(lerp(3, 6, clamp((C.density - 0.25) / 1.25)));
   for (let i = 0; i < nStalks; i++) {
     const a = i * GOLDEN + rng.jit(0.35);
@@ -792,22 +933,25 @@ function growCorn(C) {
       const ld = V3(Math.cos(laz), rng.range(0.45, 0.95) - C.droop * 0.4, Math.sin(laz));
       plant.add('leaf', rng.int(0, 3), orient(sp.p, ld, UP, rng.jit(0.25), lerp(0.85, 1.15, Math.sin(u * Math.PI)) * lerp(1, 0.65, u)), lin(rng.pick(leafPal)).multiplyScalar(1.32));
 
-      /* plump partially-husked sweet corn ears angled clearly outward from the stalk */
-      if ((k === 4 || (k === 5 && i < 3)) && season !== 'primavera') {
+      /* plump partially-husked sweet corn ears (summer/autumn) or young flowering silk shoots (spring) */
+      if (k === 4 || (k === 5 && i < 3)) {
         const earA = Math.atan2(base.z + 0.12, base.x + 0.08) + (k === 5 ? 0.9 : 0) + rng.jit(0.5);
         const earDir = V3(Math.cos(earA) * 0.52, 1, Math.sin(earA) * 0.52).normalize();
         const earPos = V3().copy(sp.p).add(V3(Math.cos(earA) * 0.032 * S, 0, Math.sin(earA) * 0.032 * S));
-        const earL = 0.3 * S * rng.range(0.92, 1.12), earR = 0.042 * S;
+        const earL = (season === 'primavera' ? 0.18 : 0.3) * S * rng.range(0.92, 1.12), earR = (season === 'primavera' ? 0.024 : 0.042) * S;
         const earM = orient(earPos, earDir, UP, rng() * TAU);
-        const cobProf = [
-          [0.001, 0], [earR * 0.88, earL * 0.08], [earR, earL * 0.35],
-          [earR * 0.95, earL * 0.68], [earR * 0.72, earL * 0.9], [earR * 0.34, earL * 0.99], [0.001, earL],
-        ];
-        sculptLathe(cobB, earM, cobProf, C.detail === 'baja' ? 14 : 24, { uvU: 1, uvV: 1 });
+        if (season !== 'primavera') {
+          const cobProf = [
+            [0.001, 0], [earR * 0.88, earL * 0.08], [earR, earL * 0.35],
+            [earR * 0.95, earL * 0.68], [earR * 0.72, earL * 0.9], [earR * 0.34, earL * 0.99], [0.001, earL],
+          ];
+          sculptLathe(cobB, earM, cobProf, C.detail === 'baja' ? 14 : 24, { uvU: 1, uvV: 1 });
+          plant.info.fruits++;
+        }
         const hCol = rgb(dry ? '#bfa45c' : '#6c9630');
         for (let hk = 0; hk < 6; hk++) {
           const ha = hk / 6 * TAU;
-          const peeled = hk < 3;
+          const peeled = season !== 'primavera' && hk < 3;
           const hDir = V3(Math.cos(ha) * (peeled ? 0.48 : 0.16), 1, Math.sin(ha) * (peeled ? 0.48 : 0.16)).normalize();
           const hFace = V3(-Math.cos(ha), 0.15, -Math.sin(ha)).normalize();
           const hStart = V3(Math.cos(ha) * earR * 0.94, earL * 0.04, Math.sin(ha) * earR * 0.94);
@@ -817,24 +961,32 @@ function growCorn(C) {
           });
         }
         const silkTip = V3(0, earL * 0.96, 0).applyMatrix4(earM);
-        const sCol = rgb(dry ? '#6a3c18' : '#b87a2c');
-        const ns = C.detail === 'baja' ? 6 : 14;
+        const sCol = rgb(season === 'primavera' ? '#d8e46a' : dry ? '#6a3c18' : '#b87a2c');
+        const ns = C.detail === 'baja' ? 6 : (season === 'primavera' ? 18 : 14);
         for (let sk = 0; sk < ns; sk++) {
           const sa = rng() * TAU, sOut = V3(Math.cos(sa) * 0.55 + earDir.x, -0.45, Math.sin(sa) * 0.55 + earDir.z).normalize();
           const sPts = bezier3(silkTip, V3().copy(silkTip).add(V3(Math.cos(sa) * 0.025 * S, 0.05 * S, Math.sin(sa) * 0.025 * S)), V3().copy(silkTip).addScaledVector(sOut, 0.08 * S), V3().copy(silkTip).addScaledVector(sOut, 0.14 * S).add(V3(0, -0.07 * S, 0)), 6);
           tube(silkB, sPts, sPts.map(() => 0.0016 * S), 3, { color: () => sCol });
         }
-        plant.info.fruits++;
       }
     }
 
     const summit = pts[pts.length - 1];
-    const tCol = rgb('#c2a65c');
+    const tCol = rgb(season === 'primavera' ? '#a6b446' : '#c2a65c');
     for (let ts = 0; ts < 9; ts++) {
       const ta = ts / 9 * TAU + rng.jit(0.3), sp = ts === 0 ? 0.05 : rng.range(0.35, 0.85);
       const tLen = (ts === 0 ? 0.28 : rng.range(0.14, 0.24)) * S;
       const tEnd = V3().copy(summit).add(V3(Math.cos(ta) * tLen * sp, tLen * (ts === 0 ? 1 : 0.72), Math.sin(ta) * tLen * sp));
-      tube(stalkB, [summit, V3().copy(summit).lerp(tEnd, 0.5).add(V3(0, 0.04 * S, 0)), tEnd], [0.0045 * S, 0.003 * S, 0.0015 * S], 4, { cap: true, color: () => tCol });
+      const tMid = V3().copy(summit).lerp(tEnd, 0.5).add(V3(0, 0.04 * S, 0));
+      const tPts = [summit, tMid, tEnd];
+      tube(stalkB, tPts, [0.0045 * S, 0.003 * S, 0.0015 * S], 4, { cap: true, color: () => tCol });
+      if (season === 'primavera') {
+        const nf = C.detail === 'baja' ? 3 : 5;
+        for (let f = 1; f <= nf; f++) {
+          const fp = alongPath(tPts, f / nf).p;
+          plant.add('flower', 0, orient(fp, UP, V3(1, 0, 0), rng() * TAU, rng.range(0.85, 1.25)), new THREE.Color(1, 1, 1));
+        }
+      }
     }
   }
 }

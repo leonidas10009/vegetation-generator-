@@ -310,6 +310,67 @@ function addFruits(C, T, o) {
   }
 }
 
+/* Pendulous male catkins (amentos) for Quercus, Betula & Salix */
+function makeCatkinCluster(rng, o = {}) {
+  const B = new Builder();
+  const n = o.count || 3, len = o.len || 0.095, rad = o.rad || 0.0042;
+  const col = o.color || rgb('#c8b648');
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU + rng.jit(0.4);
+    const ox = Math.cos(a) * 0.008, oz = Math.sin(a) * 0.008;
+    const L = len * rng.range(0.75, 1.2);
+    const pts = [
+      V3(ox, 0, oz),
+      V3(ox + rng.jit(0.012), -L * 0.48, oz + rng.jit(0.012)),
+      V3(ox + rng.jit(0.018), -L, oz + rng.jit(0.018)),
+    ];
+    tube(B, pts, [rad * 0.55, rad, rad * 0.65], 4, { cap: true, color: () => col });
+  }
+  const g = B.build();
+  g.userData.flowers = n;
+  return g;
+}
+
+function addCatkins(C, T, o) {
+  const { plant, rng } = C;
+  const mat = makeMaterial({ rough: 0.78, treeH: T.H, foliage: true, trans: 0.45, flutter: 0.06, crown: T.crown.c, canopy: 0.45, env: 0.7 });
+  const variants = Array.from({ length: 3 }, () => makeCatkinCluster(rng, o));
+  plant.pool('flower', variants, mat);
+  for (const s of pickSites(rng, T.sites, Math.round(o.amount * DETAIL[C.detail] * clamp(C.density, 0.2, 1.6)))) {
+    const ao = lerp(1, aoAt(T.crown, s.p), 0.5);
+    const c = new THREE.Color(1, 1, 1).multiplyScalar(ao * rng.range(0.9, 1.12));
+    const bFl = clamp((s.birth ?? 0.55) + 0.14 + rng() * 0.08, 0.52, 0.84);
+    const p = V3().copy(s.p).add(V3(rng.jit(0.04), -0.02, rng.jit(0.04)));
+    plant.add('flower', rng.int(0, 2), orient(p, UP, V3(1, 0, 0), rng() * TAU, T.S * rng.range(0.85, 1.2)), c, bFl);
+  }
+}
+
+/* Twin-winged samara (disámara) for Acer platanoides */
+function makeSamara() {
+  const B = new Builder();
+  tube(B, [V3(0, 0.022, 0), V3(0, 0, 0)], [0.0012, 0.0012], 3, { color: () => rgb('#6c7428') });
+  for (const s of [-1, 1]) {
+    lathe(B, new THREE.Matrix4().makeTranslation(s * 0.005, -0.003, 0), [[0.001, -0.005], [0.005, 0], [0.001, 0.005]], 6, rgb('#98923a'), 1);
+    blade(B, orient(V3(s * 0.006, -0.002, 0), V3(s * 0.92, -0.36, 0.08).normalize(), V3(0, 0, 1)), {
+      len: 0.042, wid: 0.015, seg: 3, prof: PROFILE.obovate, color: rgb('#c6b852'),
+    });
+  }
+  const g = B.build();
+  g.userData.fruits = 1;
+  return g;
+}
+
+/* Acorn (bellota) with textured scaly cupule for Quercus robur */
+function makeAcorn() {
+  const B = new Builder();
+  tube(B, [V3(0, 0.02, 0), V3(0, 0, 0)], [0.0018, 0.0022], 4, { color: () => rgb('#5c4a28') });
+  lathe(B, new THREE.Matrix4(), [[0.002, 0], [0.011, -0.004], [0.0125, -0.012], [0.0105, -0.014]], 8, rgb('#6a5838'), 1);
+  lathe(B, new THREE.Matrix4(), [[0.0102, -0.012], [0.0105, -0.024], [0.007, -0.032], [0.001, -0.036]], 8, WHITE, 1);
+  const g = B.build();
+  g.userData.fruits = 1;
+  return g;
+}
+
 const TREES = {
   roble: {
     height: 9, radius: 0.36, bark: 'oak', shape: 'round', texM: 0.74, gnarlAmp: 0.22, leafLevel: 2, leafStep: 0.19, maxSprigs: 3400,
@@ -327,6 +388,14 @@ const TREES = {
       invierno: ['#8d6b3c', '#77542c'],
     },
     amount: { invierno: 0.05, otono: 0.85 },
+    extras(C, T) {
+      if (C.season === 'primavera') {
+        addCatkins(C, T, { amount: 900, count: 3, len: 0.085, rad: 0.0036, color: rgb('#c6bc44') });
+      } else if (C.season === 'verano' || C.season === 'otono') {
+        addFruits(C, T, { count: C.season === 'otono' ? 240 : 140, geos: [makeAcorn()], rough: 0.42, clearcoat: 0.3,
+          colors: C.season === 'verano' ? ['#7e9a34', '#8ea63c'] : ['#7a4c20', '#8c5a28', '#6a3f18'] });
+      }
+    },
   },
   arce: {
     height: 8, radius: 0.27, bark: 'smooth', shape: 'round', texM: 0.8, leafLevel: 2, leafStep: 0.2, maxSprigs: 2900,
@@ -343,6 +412,14 @@ const TREES = {
       otono: ['#c42a17', '#e05a16', '#f09418', '#a91a16', '#efb624'],
     },
     gain: 1.35,
+    extras(C, T) {
+      if (C.season === 'primavera') {
+        addBlossoms(C, T, { key: 'arce_fl', stops: [[0, '#9cb020'], [0.5, '#d6de3c'], [1, '#ebf068']], vein: 'rgba(120,130,30,0.18)', count: 1450, flowers: 5, size: 0.017, spread: 0.055 });
+      } else if (C.season === 'verano' || C.season === 'otono') {
+        addFruits(C, T, { count: 260, geos: [makeSamara()], rough: 0.65,
+          colors: C.season === 'verano' ? ['#a8be4c', '#bdd05e'] : ['#c8a654', '#b4883c'] });
+      }
+    },
   },
   abedul: {
     height: 10, radius: 0.17, bark: 'birch', shape: 'oval', texM: 1.1, gnarlAmp: 0.08, leafLevel: 2, leafStep: 0.17, maxSprigs: 3200, roots: 4,
@@ -359,6 +436,11 @@ const TREES = {
       primavera: ['#9dc843', '#b0d650', '#90bc3c'],
       verano: ['#5f9031', '#6da039', '#54822b'],
       otono: ['#e5b81f', '#d69f1a', '#efcb36', '#bd9a22', '#8a9a30'],
+    },
+    extras(C, T) {
+      if (C.season === 'primavera') {
+        addCatkins(C, T, { amount: 1100, count: 2, len: 0.072, rad: 0.0044, color: rgb('#b69236') });
+      }
     },
   },
   olivo: {
@@ -379,7 +461,10 @@ const TREES = {
       invierno: ['#667553', '#758262', '#59684a'],
     },
     extras(C, T) {
-      if (C.season === 'primavera') return;
+      if (C.season === 'primavera') {
+        addBlossoms(C, T, { key: 'olivo_fl', stops: [[0, '#d8dcb4'], [0.5, '#f6f5e4'], [1, '#ffffff']], vein: 'rgba(160,160,120,0.12)', count: 1650, flowers: 6, size: 0.012, spread: 0.052 });
+        return;
+      }
       addFruits(C, T, { count: 380, profile: [[0.001, -0.026], [0.008, -0.022], [0.0115, -0.012], [0.009, -0.002], [0.002, 0]], sides: 7, rough: 0.35,
         colors: C.season === 'verano' ? ['#7d9a32', '#8ba83a'] : ['#2b1830', '#40203a', '#1c1420', '#65702a'] });
     },
@@ -469,6 +554,10 @@ function growWillow(C) {
     mat = leafMaterial('parallel', H, { hang: 1, hangTop: H * 0.95, crown: crown.c, canopy: 0.45, trans: 1.0, flutter: 0.05 });
     plant.pool('leaf', sprigSet(rng, L, 4), mat);
   }
+  if (season === 'primavera') {
+    const catMat = makeMaterial({ rough: 0.76, treeH: H, hang: 1, hangTop: H * 0.95, foliage: true, trans: 0.48, flutter: 0.06, crown: crown.c, canopy: 0.45 });
+    plant.pool('flower', [makeCatkinCluster(rng, { count: 2, len: 0.055, rad: 0.004, color: rgb('#d0ca4a') })], catMat);
+  }
   const src = pickSites(rng, sites, nW);
   for (const s of src) {
     const out = V3(s.p.x - crown.c.x * 0.3, 0, s.p.z - crown.c.z * 0.3).normalize();
@@ -496,6 +585,9 @@ function growWillow(C) {
       const a = alongPath(pts, u);
       const face = V3().copy(out).add(rng.unit().multiplyScalar(1.1)).normalize();
       plant.add('leaf', rng.int(0, 3), orient(a.p, a.d, face, rng.jit(0.8), rng.range(0.8, 1.1) * (C.detail === 'baja' ? 1.35 : 1)), clusterColor(rng, pal, a.p, aoAt(crown, a.p) * 1.02, 1.35), clamp(lerp(bWhip0, bWhip1, u) + 0.05, 0.4, 0.88));
+      if (season === 'primavera' && rng() < 0.28) {
+        plant.add('flower', 0, orient(a.p, UP, V3(1, 0, 0), rng() * TAU, rng.range(0.85, 1.15)), new THREE.Color(1, 1, 1), clamp(lerp(bWhip0, bWhip1, u) + 0.1, 0.52, 0.88));
+      }
     }
   }
 }

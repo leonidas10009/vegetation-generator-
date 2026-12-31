@@ -442,9 +442,10 @@ class Plant {
       if (m.mat.userData.U) m.mat.userData.U.uUseAge.value = 1;
       mesh.customDepthMaterial = m.depth;
       mesh.castShadow = true; mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = true;
       this.group.add(mesh);
     };
+    const windPad = 0.35 + maxY * 0.08;
 
     /* assign universal birth & pivot attributes to all static meshes (auto vertical/radial growth if not explicitly tagged) */
     for (const { key, B, m, geo } of builtStatics) {
@@ -473,6 +474,7 @@ class Plant {
       }
       geo.setAttribute('aBirth', new THREE.Float32BufferAttribute(B.birth, 1));
       geo.setAttribute('aPivot', new THREE.Float32BufferAttribute(B.pivot, 3));
+      if (geo.boundingSphere) geo.boundingSphere.radius += windPad;
       const mesh = new THREE.Mesh(geo, m.mat);
       mesh.name = key;
       addMesh(mesh, m);
@@ -488,13 +490,17 @@ class Plant {
         if (!list.length) { geo.dispose(); return; }
         const mesh = new THREE.InstancedMesh(geo, p.m.mat, list.length);
         const births = new Float32Array(list.length);
+        const iBox = new THREE.Box3();
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const baseR = geo.boundingSphere ? geo.boundingSphere.radius : 0.25;
         list.forEach((it, i) => {
           mesh.setMatrixAt(i, it.matrix);
           mesh.setColorAt(i, it.color || new THREE.Color(1, 1, 1));
+          v.setFromMatrixPosition(it.matrix);
+          iBox.expandByPoint(v);
           if (it.birth !== null && it.birth !== undefined) {
             births[i] = it.birth;
           } else {
-            v.setFromMatrixPosition(it.matrix);
             const hNorm = clamp(v.y / maxY);
             const rNorm = clamp(Math.hypot(v.x, v.z) / maxR);
             const jitter = ((i * 0.6180339) % 1) * 0.08;
@@ -504,6 +510,10 @@ class Plant {
             else births[i] = clamp(0.38 + hNorm * 0.24 + rNorm * 0.16 + jitter, 0.34, 0.84);
           }
         });
+        const instSphere = new THREE.Sphere();
+        iBox.getBoundingSphere(instSphere);
+        instSphere.radius += baseR * 1.5 + windPad;
+        geo.boundingSphere = instSphere;
         geo.setAttribute('aBirth', new THREE.InstancedBufferAttribute(births, 1));
         this.info.tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3 * list.length;
         this.info.leaves += (geo.userData.leaves || 0) * list.length;

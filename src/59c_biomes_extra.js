@@ -320,6 +320,9 @@ function growNopal(C) {
     map: ft.map, normal: ft.normal, roughMap: ft.rough, rough: 1.0, clearcoat: 0.25,
     treeH: H, side: THREE.FrontSide, env: 0.75,
   }));
+  const flB = C.season === 'primavera' ? plant.wood('flower', makeMaterial({
+    rough: 0.42, trans: 0.52, transTint: new THREE.Color(1.3, 0.9, 0.2), treeH: H, side: THREE.DoubleSide, env: 0.85,
+  })) : null;
 
   const addPad = (M, pw, ph, pt, birth, origin) => {
     const start = padB.count;
@@ -353,6 +356,25 @@ function growNopal(C) {
       const dir = V3(cur.d.x + Math.cos(cur.az + Math.PI * 0.5) * f * 0.75 + rng.jit(0.25), rng.range(0.45, 0.95), cur.d.z + Math.sin(cur.az + Math.PI * 0.5) * f * 0.75 + rng.jit(0.25)).normalize();
       queue.push({ p: attach, d: dir, gen: cur.gen + 1, az: cur.az + rng.jit(0.9) });
     }
+    /* Spring flowering stage (Opuntia ficus-indica): golden-orange cup-shaped cactus flowers on terminal pad rims */
+    if (cur.gen >= maxGen - 1 && C.season === 'primavera' && flB) {
+      for (let f = -1; f <= 1; f++) {
+        if (rng() > 0.72) continue;
+        const fp = V3(f * pw * 0.5, ph * 0.95, 0).applyMatrix4(M);
+        const f0 = flB.count, fr = 0.032 * S;
+        sculptLathe(flB, orient(fp, cur.d, face), [[0.001, 0], [fr * 0.58, fr * 0.42], [fr * 0.65, fr * 0.85], [fr * 0.45, fr * 0.95]], 8, { col: rgb('#5e8a3c') });
+        const cupTop = V3().copy(fp).addScaledVector(cur.d, fr * 0.88);
+        const pCol = rng() < 0.7 ? rgb('#f8c422') : rgb('#f0821c');
+        for (let p = 0; p < 10; p++) {
+          const pa = p / 10 * TAU + rng.jit(0.15);
+          const pd = V3(Math.cos(pa) * 0.65, 0.85, Math.sin(pa) * 0.65).normalize();
+          blade(flB, orient(cupTop, pd, UP, rng.jit(0.2)), { len: 0.044 * S, wid: 0.028 * S, seg: 3, prof: PROFILE.obovate, cup: 0.35, color: pCol });
+        }
+        sculptLathe(flB, orient(cupTop, cur.d, face), [[0.001, 0], [0.015 * S, 0.008 * S], [0.008 * S, 0.018 * S], [0.001, 0.02 * S]], 7, { col: rgb('#e8a414') });
+        flB.tagSprout(f0, 0.78, fp);
+        plant.info.flowers++;
+      }
+    }
     /* Prickly pear fruits (higos chumbos) crowning terminal pads */
     if (cur.gen >= maxGen - 1 && (C.season === 'verano' || C.season === 'otono')) {
       for (let f = -1; f <= 1; f++) {
@@ -374,6 +396,9 @@ function growJoshuaTree(C) {
   const bark = woodMaterial('fiber', H, { barkMoss: 0, normalScale: 1.8, groundAO: 0.45, groundAOH: 0.28 });
   const W = plant.wood('bark', bark);
   const leafB = plant.wood('blades', makeMaterial({ rough: 0.66, treeH: H, side: THREE.DoubleSide, trans: 0.22, env: 0.7 }));
+  const flB = C.season === 'primavera' ? plant.wood('flower', makeMaterial({
+    rough: 0.52, trans: 0.45, transTint: new THREE.Color(1.1, 1.05, 0.85), treeH: H, side: THREE.DoubleSide, env: 0.8,
+  })) : null;
 
   const addRosette = (tip, dir, rad, birth) => {
     const n = C.detail === 'baja' ? 26 : 48;
@@ -390,6 +415,28 @@ function growJoshuaTree(C) {
       plant.info.leaves++;
     }
     leafB.tagSprout(start, birth, tip);
+    /* Spring flowering stage (Yucca brevifolia): dense terminal panicles of creamy-white bell flowers */
+    if (flB && rng() < 0.78) {
+      const f0 = flB.count;
+      const panL = rad * rng.range(0.75, 1.15);
+      const pBase = V3().copy(tip).addScaledVector(dir, rad * 0.22);
+      const pTop = V3().copy(pBase).addScaledVector(dir, panL);
+      tube(flB, [pBase, pTop], [0.018 * S, 0.008 * S], 5, { cap: true, color: () => rgb('#a6a868') });
+      const nBells = C.detail === 'baja' ? 12 : 24;
+      const qDir = new THREE.Quaternion().setFromUnitVectors(UP, dir);
+      for (let b = 0; b < nBells; b++) {
+        const u = lerp(0.18, 0.96, b / nBells);
+        const ba = b * GOLDEN, br = Math.sin(u * Math.PI) * 0.095 * S + 0.025 * S;
+        const off = V3(Math.cos(ba) * br, u * panL, Math.sin(ba) * br).applyQuaternion(qDir);
+        const bp = V3().copy(pBase).add(off);
+        const bellR = 0.022 * S * rng.range(0.82, 1.18);
+        sculptLathe(flB, orient(bp, V3(Math.cos(ba), -0.35, Math.sin(ba)).normalize(), UP), [
+          [0.002, 0], [bellR * 0.9, bellR * 0.45], [bellR, bellR * 1.1], [bellR * 0.78, bellR * 1.5], [bellR * 0.35, bellR * 1.6],
+        ], 7, { col: rgb('#f4f0dc') });
+        plant.info.flowers++;
+      }
+      flB.tagSprout(f0, clamp(birth + 0.08, 0.65, 0.88), pBase);
+    }
   };
 
   const growBranch = (base, dir, len, r0, depth, b0) => {
@@ -539,6 +586,18 @@ function growBlackberry(C) {
   const berryGeo = bB.build(); berryGeo.userData.fruits = 1;
   plant.pool('fruit', [berryGeo], makeMaterial({ rough: 0.22, clearcoat: 0.85, clearcoatRough: 0.12, treeH: H, side: THREE.FrontSide }));
 
+  /* Spring flowering stage (Rubus fruticosus): 5-petal white & pale blush-pink bramble blossoms */
+  if (season === 'primavera' || season === 'verano') {
+    const flB = new Builder();
+    for (let k = 0; k < 5; k++) {
+      const a = k / 5 * TAU;
+      blade(flB, orient(V3(), V3(Math.cos(a), 0.22, Math.sin(a)), UP), { len: 0.022 * S, wid: 0.017 * S, seg: 3, prof: PROFILE.obovate, cup: 0.22, color: WHITE });
+    }
+    lathe(flB, new THREE.Matrix4(), [[0.005 * S, 0], [0.006 * S, 0.004 * S], [0.002 * S, 0.007 * S]], 6, rgb('#e4c838'), 1);
+    const flGeo = flB.build(); flGeo.userData.flowers = 1;
+    plant.pool('flower', [flGeo], makeMaterial({ rough: 0.56, treeH: H, trans: 0.58, flutter: 0.05, side: THREE.DoubleSide }));
+  }
+
   const nCanes = Math.round(lerp(8, 16, clamp((C.density - 0.25) / 1.25)));
   for (let i = 0; i < nCanes; i++) {
     const a = i * GOLDEN + rng.jit(0.4), reach = rng.range(1.1, 1.95) * S, peak = H * rng.range(0.55, 1.05);
@@ -550,6 +609,16 @@ function growBlackberry(C) {
       const sp = alongPath(pts, k / nodes);
       const ld = V3(out.x + rng.jit(0.6), rng.range(0.2, 0.8), out.z + rng.jit(0.6)).normalize();
       plant.add('leaf', rng.int(0, 2), orient(sp.p, ld, UP, rng.jit(0.5), rng.range(0.85, 1.25)), clusterColor(rng, leafPal, sp.p, 1, 1.3), clamp(0.32 + (k / nodes) * 0.4, 0.3, 0.78));
+      if (season === 'primavera' && k > 1 && rng() < 0.85) {
+        const nf = low ? 1 : 2;
+        for (let f = 0; f < nf; f++) {
+          const fp = V3().copy(sp.p).add(V3(rng.jit(0.05) * S, rng.range(0.01, 0.05) * S, rng.jit(0.05) * S));
+          plant.add('flower', 0, orient(fp, V3(out.x + rng.jit(0.5), 0.7, out.z + rng.jit(0.5)).normalize(), UP, rng() * TAU, rng.range(0.85, 1.25)), lin(rng() < 0.65 ? '#fffaf8' : '#fbdde6'), clamp(0.62 + rng() * 0.18, 0.6, 0.86));
+        }
+      } else if (season === 'verano' && k > 4 && rng() < 0.22) {
+        const fp = V3().copy(sp.p).add(V3(rng.jit(0.04) * S, 0.03 * S, rng.jit(0.04) * S));
+        plant.add('flower', 0, orient(fp, UP, V3(1, 0, 0), rng() * TAU, rng.range(0.85, 1.1)), lin('#fffaf8'), 0.74);
+      }
       if ((season === 'verano' || season === 'otono') && k > 2 && rng() < 0.72) {
         const bp = V3().copy(sp.p).add(V3(rng.jit(0.04) * S, -0.028 * S, rng.jit(0.04) * S));
         plant.add('fruit', 0, new THREE.Matrix4().compose(bp, new THREE.Quaternion(), V3(1, 1, 1).multiplyScalar(rng.range(0.85, 1.35))), lin(rng() < 0.7 ? '#181220' : '#a81c2e'), clamp(0.70 + rng() * 0.16, 0.66, 0.88));
@@ -1080,8 +1149,34 @@ function growBaobab(C) {
     }
   }
 
-  /* Iconic velvety hanging Baobab gourd fruits suspended on long drooping peduncles beneath the boughs */
-  if (season !== 'primavera' && fruitAnchors.length) {
+  /* Iconic large pendulous nocturnal creamy-white Baobab flowers (spring) or velvety hanging gourd fruits (summer/autumn) */
+  if (season === 'primavera' && fruitAnchors.length) {
+    const flB = plant.wood('flower', makeMaterial({
+      rough: 0.48, trans: 0.52, transTint: new THREE.Color(1.2, 1.15, 0.9), treeH: H, side: THREE.DoubleSide, env: 0.85,
+    }));
+    const stemCol = rgb('#665c3e'), petCol = rgb('#f8f4e2'), stamCol = rgb('#ebd478');
+    const nFl = Math.min(low ? 16 : 32, fruitAnchors.length);
+    for (let i = 0; i < nFl; i++) {
+      const anc = fruitAnchors[(i * 3) % fruitAnchors.length];
+      const dropL = rng.range(0.24, 0.42) * S;
+      const topP = anc.p.clone().add(V3(rng.jit(0.18) * S, -0.04 * S, rng.jit(0.18) * S));
+      const botP = V3(topP.x + rng.jit(0.03) * S, topP.y - dropL, topP.z + rng.jit(0.03) * S);
+      const f0 = flB.count;
+      tube(flB, [topP, botP], [0.006 * S, 0.005 * S], 4, { color: () => stemCol });
+      for (let p = 0; p < 5; p++) {
+        const pa = p / 5 * TAU + rng.jit(0.15);
+        blade(flB, orient(botP, V3(Math.cos(pa) * 0.85, -0.35, Math.sin(pa) * 0.85).normalize(), UP), {
+          len: 0.11 * S, wid: 0.075 * S, seg: 4, prof: PROFILE.obovate, cup: -0.3, curl: -0.5, color: petCol,
+        });
+      }
+      /* Prominent hanging golden-cream stamen ball & central style */
+      sculptLathe(flB, new THREE.Matrix4().makeTranslation(botP.x, botP.y - 0.045 * S, botP.z), [
+        [0.002 * S, 0.045 * S], [0.012 * S, 0.015 * S], [0.042 * S, -0.01 * S], [0.038 * S, -0.042 * S], [0.004 * S, -0.065 * S],
+      ], 8, { col: stamCol });
+      flB.tagSprout(f0, clamp(anc.birth + 0.12, 0.68, 0.88), topP);
+      plant.info.flowers++;
+    }
+  } else if (season !== 'primavera' && fruitAnchors.length) {
     const frB = plant.wood('fruit', makeMaterial({
       rough: 0.88, sheen: 0.42, treeH: H, side: THREE.FrontSide, env: 0.55,
     }));

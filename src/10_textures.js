@@ -236,11 +236,14 @@ function petalTexture(key, stops, veinColor = 'rgba(120,20,40,0.18)') {
   });
 }
 
-/* ---------- photorealistic 1024px procedural PBR bark (anastomosing ridged fissures, craggy flakes, curvature frosted rims & cavity AO) ---------- */
+/* ---------- photorealistic procedural PBR bark (anastomosing ridged fissures, craggy flakes, curvature frosted rims & cavity AO) ---------- */
+const texTier = () => (typeof state !== 'undefined' && state.quality) || 'alta';
 function barkTexture(kind) {
   return cached('bark-' + kind, () => {
     const hiRes = kind === 'oak' || kind === 'willow' || kind === 'olive' || kind === 'pine' || kind === 'orchard';
-    const S = hiRes ? 1024 : 768, rng = makeRng(kind.charCodeAt(0) * 31 + kind.length * 17);
+    const q = texTier();
+    const S = q === 'ultra' ? (hiRes ? 1024 : 768) : q === 'alta' ? (hiRes ? 768 : 512) : 512;
+    const rng = makeRng(kind.charCodeAt(0) * 31 + kind.length * 17);
     let paint, strength = 4.2, curvCfg = null;
     const t1 = [0, 0, 0];
 
@@ -497,7 +500,10 @@ function barkTexture(kind) {
 /* ---------- ground: meadow, woodland humus (fungi), tilled garden loam (vegetables), or enchanted midnight moss ---------- */
 function groundTexture(theme = 'meadow') {
   return cached('ground-' + theme, () => {
-    const S = 1024, rng = makeRng(4242 + theme.length * 91), t = [0, 0, 0];
+    const q = texTier();
+    const S = q === 'ultra' ? 1024 : q === 'alta' ? 768 : 512;
+    const sArea = (S / 1024) * (S / 1024);
+    const rng = makeRng(4242 + theme.length * 91), t = [0, 0, 0];
     const { canvas, ctx: g, height } = paintPixels(S, S, (u, v, o) => {
       const n = pfbm(u, v, 8, 8, 5), f = pfbm(u + 0.31, v + 0.17, 96, 96, 2), m = pfbm(u + 0.6, v + 0.4, 5, 5, 4);
       if (theme === 'enchanted') {
@@ -532,7 +538,7 @@ function groundTexture(theme = 'meadow') {
       o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; o[3] = n * 0.8 + f * 0.6;
     });
     const wrapDraw = (x, y, fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { if (x + ox > -40 && x + ox < S + 40 && y + oy > -40 && y + oy < S + 40) fn(x + ox, y + oy); } };
-    const pebbles = theme === 'garden' ? 3600 : 2600;
+    const pebbles = Math.round((theme === 'garden' ? 3600 : 2600) * sArea);
     for (let i = 0; i < pebbles; i++) {
       const x = rng() * S, y = rng() * S, r = rng.range(1.1, theme === 'garden' ? 5.5 : 4.5);
       const l = theme === 'garden' ? rng.range(40, 108) : rng.range(70, 165);
@@ -544,7 +550,8 @@ function groundTexture(theme = 'meadow') {
     }
     g.lineCap = 'round';
     if (theme === 'enchanted') {
-      for (let i = 0; i < 6500; i++) {
+      const nStrokes = Math.round(6500 * sArea);
+      for (let i = 0; i < nStrokes; i++) {
         const x = rng() * S, y = rng() * S, a = rng() * TAU, len = rng.range(6, 20);
         const glow = rng() < 0.08;
         const col = glow ? `rgba(${rng.int(60, 110)},${rng.int(220, 255)},${rng.int(180, 240)},0.65)`
@@ -555,7 +562,8 @@ function groundTexture(theme = 'meadow') {
         });
       }
     } else if (theme === 'forest') {
-      for (let i = 0; i < 6500; i++) {
+      const nStrokes = Math.round(6500 * sArea);
+      for (let i = 0; i < nStrokes; i++) {
         const x = rng() * S, y = rng() * S, a = rng() * TAU, len = rng.range(6, 22);
         const moss = pfbm(x / S + 0.6, y / S + 0.4, 5, 5, 4) > 0.48;
         const col = moss ? `rgba(${rng.int(44, 88)},${rng.int(84, 134)},${rng.int(22, 46)},0.85)` : `rgba(${rng.int(90, 146)},${rng.int(60, 96)},${rng.int(30, 52)},0.75)`;
@@ -565,7 +573,8 @@ function groundTexture(theme = 'meadow') {
         });
       }
     } else if (theme === 'desert') {
-      for (let i = 0; i < 2400; i++) {
+      const nStrokes = Math.round(2400 * sArea);
+      for (let i = 0; i < nStrokes; i++) {
         const x = rng() * S, y = rng() * S, a = rng() * TAU, len = rng.range(4, 14);
         wrapDraw(x, y, (p, q) => {
           g.strokeStyle = `rgba(${rng.int(120, 172)},${rng.int(92, 134)},${rng.int(58, 84)},0.45)`;
@@ -573,7 +582,8 @@ function groundTexture(theme = 'meadow') {
         });
       }
     } else if (theme === 'garden') {
-      for (let i = 0; i < 3200; i++) {
+      const nStrokes = Math.round(3200 * sArea);
+      for (let i = 0; i < nStrokes; i++) {
         const x = rng() * S, y = rng() * S, a = rng() * TAU, len = rng.range(4, 14);
         const col = `rgba(${rng.int(70, 128)},${rng.int(52, 92)},${rng.int(32, 56)},0.65)`;
         wrapDraw(x, y, (p, q) => {
@@ -582,7 +592,8 @@ function groundTexture(theme = 'meadow') {
         });
       }
     } else {
-      for (let i = 0; i < 9000; i++) {
+      const nStrokes = Math.round(9000 * sArea);
+      for (let i = 0; i < nStrokes; i++) {
         const x = rng() * S, y = rng() * S, a = rng() * TAU, len = rng.range(5, 18);
         const green = pfbm(x / S + 0.6, y / S + 0.4, 5, 5, 4) > 0.5;
         const col = green ? `rgba(${rng.int(70, 130)},${rng.int(105, 165)},${rng.int(30, 62)},0.9)` : `rgba(${rng.int(135, 200)},${rng.int(108, 160)},${rng.int(62, 100)},0.62)`;

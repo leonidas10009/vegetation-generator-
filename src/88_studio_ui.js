@@ -28,7 +28,7 @@
     cattail: 'Espigas', cane: 'Cañas', skin: 'Piel', teeth: 'Espinas', rachis: 'Raquis',
     boot: 'Base', cob: 'Mazorca', husk: 'Vaina', silk: 'Seda', carrot: 'Raíz',
     cabbage: 'Repollo', head: 'Cabeza', leaves: 'Hojas', pumpkin: 'Calabaza',
-    calyx: 'Cáliz', pod: 'Vaina', disk: 'Disco', core: 'Centro', whip: 'Ramas colgantes',
+    calyx: 'Cáliz', pod: 'Vaina', disk: 'Disco', core: 'Centro', whip: 'Ramas colgantes', pollen: 'Estróbilos de polen',
   };
   const SUBSTRATE_KEYS = new Set(['moss', 'grass', 'litter', 'log', 'soil', 'stake', 'stone', 'pot', 'water', 'soporte']);
 
@@ -63,8 +63,8 @@
   /* ---------- Searchable & Filterable 68-Species Library ---------- */
   const SHORT_CAT = {
     'Árboles': 'Árboles', 'Árboles frutales': 'Frutales', 'Fantasía y bosque encantado': 'Fantasía',
-    'Hongos': 'Hongos', 'Verduras y hortalizas': 'Huerta', 'Desierto y suculentas': 'Desierto',
-    'Arbustos y matorrales': 'Arbustos', 'Acuáticas y ribera': 'Acuáticas',
+    'Hongos': 'Hongos', 'Verduras y hortalizas': 'Huerta', 'Hierbas y medicinales': 'Medicinales',
+    'Desierto y suculentas': 'Desierto', 'Arbustos y matorrales': 'Arbustos', 'Acuáticas y ribera': 'Acuáticas',
     'Plantas': 'Plantas', 'Flores': 'Flores', 'Enredaderas': 'Enredaderas',
   };
   let activeCat = 'ALL';
@@ -360,7 +360,8 @@
     else { state.wind = 0.7; SHARED.uWind.value = 0.7; const w = $('#wind'); if (w) { w.value = 0.7; w.dispatchEvent(new Event('input')); } }
     syncTimelineUI();
   });
-  setInterval(syncTimelineUI, 180);
+  window.__syncTimeline = syncTimelineUI;
+  syncTimelineUI();
 
   /* ---------- Reproducible JSON Recipe Save / Load (inspired by ProcThreeTree) ---------- */
   function exportRecipe() {

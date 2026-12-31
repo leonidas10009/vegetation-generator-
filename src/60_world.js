@@ -7,7 +7,7 @@ uniform float uCloud, uTime, uDisk, uCanopyEnv, uNight;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
-float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<6;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=0.52; } return s; }
+float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=0.52; } return s; }
 void main(){
   vec3 d = normalize(vDir);
   float y = d.y;
@@ -101,7 +101,7 @@ class World {
   }
 
   buildGround() {
-    const g = new THREE.PlaneGeometry(420, 420, 210, 210);
+    const g = new THREE.PlaneGeometry(420, 420, 110, 110);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
@@ -153,7 +153,7 @@ class World {
   }
 
   setShadowQuality(q) {
-    const s = q === 'ultra' || q === 'alta' ? 4096 : q === 'media' ? 2048 : 1024;
+    const s = q === 'ultra' ? 4096 : q === 'alta' ? 2048 : 1024;
     this.sun.shadow.radius = q === 'ultra' ? 2.6 : 2.2;
     if (this.sun.shadow.mapSize.x !== s) {
       this.sun.shadow.mapSize.set(s, s);
@@ -173,7 +173,7 @@ class World {
     this.sun.shadow.bias = r < 1.2 ? -0.00018 : -0.00032;
   }
 
-  setTime(hour) {
+  setTime(hour, { updateEnv = true } = {}) {
     /* Full 24h cycle: crisp sunlit day (6:30..19:40), warm dusk/dawn, and starry enchanted moonlit night (<5:40 or >20:20) */
     const nightAmt = clamp(Math.max(1 - smooth(4.8, 6.6, hour), smooth(19.6, 21.4, hour)), 0, 1);
     this.skyU.uNight.value = nightAmt;
@@ -205,7 +205,7 @@ class World {
     this.exposure = lerp(lerp(1.0, 0.92, t) + low * 0.12, 1.06, nightAmt);
     this.sun.position.copy(this.sun.target.position).addScaledVector(keyDir, (this.shadowR || 12) * 3.2);
     if (nightAmt > 0.5) activeDir.copy(sunDir);
-    this.updateEnv();
+    if (updateEnv) this.updateEnv();
   }
   setSeasonSky(season) {
     const winter = season === 'invierno';
@@ -234,41 +234,52 @@ class World {
     };
     const instanced = (geos, mat, count, place, shadows = false) => {
       if (count <= 0) return;
+      const pTmp = V3();
       geos.forEach((geo) => {
         const n = Math.ceil(count / geos.length);
         const mesh = new THREE.InstancedMesh(geo, mat.mat, n);
+        const iBox = new THREE.Box3();
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const baseR = geo.boundingSphere ? geo.boundingSphere.radius : 0.3;
         for (let i = 0; i < n; i++) {
           const [m, c] = place();
           mesh.setMatrixAt(i, m); mesh.setColorAt(i, c);
+          pTmp.setFromMatrixPosition(m);
+          iBox.expandByPoint(pTmp);
         }
+        const sp = new THREE.Sphere();
+        iBox.getBoundingSphere(sp);
+        sp.radius += baseR * 1.6 + 0.5;
+        geo.boundingSphere = sp;
         mesh.customDepthMaterial = mat.depth;
-        mesh.receiveShadow = true; mesh.castShadow = shadows; mesh.frustumCulled = false;
+        mesh.receiveShadow = true; mesh.castShadow = shadows; mesh.frustumCulled = true;
         this.cover.add(mesh);
       });
     };
-    const q = Math.min(1.5, DETAIL[quality] || 1);
+    const q = Math.min(1.45, DETAIL[quality] || 1);
 
     const tuft = () => {
-      const B = new Builder(), n = quality === 'baja' ? 7 : quality === 'ultra' ? 16 : 13;
+      const B = new Builder(), n = quality === 'baja' ? 5 : quality === 'media' ? 7 : quality === 'ultra' ? 11 : 9;
       for (let i = 0; i < n; i++) {
         const a = rng() * TAU, r = rng() * 0.065;
         const lean = rng.range(0.08, 0.78);
         const d = V3(Math.cos(a) * lean, 1, Math.sin(a) * lean);
         const c = rng.range(0.72, 1.18);
-        blade(B, orient(V3(Math.cos(a) * r, -0.01, Math.sin(a) * r), d, V3(-Math.cos(a), 0.6, -Math.sin(a)), rng.jit(0.8)), { len: rng.range(0.09, 0.27), wid: rng.range(0.0055, 0.011), seg: 4, prof: PROFILE.strap, fold: 0.5, curl: rng.range(0.15, 1.55), color: [c * 0.78, c * 0.82, c * 0.68], tipColor: [c * 1.4, c * 1.34, c * 0.96] });
+        blade(B, orient(V3(Math.cos(a) * r, -0.01, Math.sin(a) * r), d, V3(-Math.cos(a), 0.6, -Math.sin(a)), rng.jit(0.8)), { len: rng.range(0.09, 0.27), wid: rng.range(0.007, 0.013), seg: 3, prof: PROFILE.strap, fold: 0.5, curl: rng.range(0.15, 1.55), color: [c * 0.78, c * 0.82, c * 0.68], tipColor: [c * 1.4, c * 1.34, c * 0.96] });
       }
       return B.build();
     };
     const grassMat = makeMaterial({ rough: 0.72, treeH: 3, foliage: true, trans: 0.7, flutter: 0.2, env: 0.55, snowAmt: 0.85, canopy: 0 });
-    const grassFactor = theme === 'desert' ? 0.14 : theme === 'garden' ? 0.34 : (theme === 'forest' || theme === 'enchanted' || theme === 'wetland') ? 1.4 : 1.0;
+    const grassFactor = theme === 'desert' ? 0.14 : theme === 'garden' ? 0.34 : (theme === 'forest' || theme === 'enchanted' || theme === 'wetland') ? 1.35 : 1.0;
     const grassInner = theme === 'wetland' ? Math.max(clear * 1.15, 0.85) : theme === 'desert' ? Math.max(clear * 1.6, 0.9) : theme === 'garden' ? Math.max(clear * 2.0, 0.95) : (theme === 'forest' || theme === 'enchanted') ? Math.max(clear * 0.52, 0.22) : clear * 0.55;
     const forestGrass = season === 'invierno' ? ['#58623a', '#6c6844', '#46522e'] : ['#32581a', '#446b22', '#264615', '#58782c', '#7a723a'];
     const enchantedGrass = ['#1a4c44', '#226256', '#163a42', '#2a7054', '#1d4454'];
     const desertGrass = ['#9c8a56', '#8a7a4a', '#b29e68', '#74724a'];
     const wetlandGrass = ['#286426', '#367830', '#1e5224', '#4a8836', '#5c7c2e'];
     const grassPal = theme === 'enchanted' ? enchantedGrass : theme === 'desert' ? desertGrass : theme === 'wetland' ? wetlandGrass : theme === 'forest' ? forestGrass : S.grass;
-    const gAreaF = (theme === 'forest' || theme === 'enchanted') ? Math.max(0.65, (R / 10) ** 2) : Math.min(1.6, Math.max(0.35, (R / 14) ** 2));
-    instanced([tuft(), tuft(), tuft()], grassMat, Math.round(lerp(3200, 11500, clamp(q, 0, 1.4)) * S.blades * grassFactor * gAreaF), () => {
+    const gAreaF = (theme === 'forest' || theme === 'enchanted') ? Math.max(0.65, (R / 10) ** 2) : Math.min(1.5, Math.max(0.35, (R / 14) ** 2));
+    const grassCount = Math.min(5500, Math.round(lerp(1200, 4200, clamp(q / 1.45, 0, 1)) * S.blades * grassFactor * gAreaF));
+    instanced([tuft(), tuft(), tuft()], grassMat, grassCount, () => {
       const p = spot((theme === 'forest' || theme === 'enchanted') ? 0.56 : 0.66, grassInner);
       const patch = noise3(p.x * 0.45, p.z * 0.45, 2);
       const near = smooth(grassInner, grassInner * 2.0, Math.hypot(p.x, p.z));
@@ -362,7 +373,7 @@ class World {
     const fallen = () => {
       const B = new Builder();
       const prof = rng() < 0.55 ? PROFILE.oak : PROFILE.serrate;
-      blade(B, new THREE.Matrix4(), { len: rng.range(0.085, 0.135), wid: rng.range(0.048, 0.078), seg: quality === 'baja' ? 5 : 8, cross: quality === 'baja' ? 1 : 2, prof, fold: rng.range(0.16, 0.55), curl: rng.jit(1.8), wave: 0.24, phase: rng() * 6 });
+      blade(B, new THREE.Matrix4(), { len: rng.range(0.085, 0.135), wid: rng.range(0.048, 0.078), seg: quality === 'baja' ? 3 : 5, cross: 1, prof, fold: rng.range(0.16, 0.55), curl: rng.jit(1.8), wave: 0.24, phase: rng() * 6 });
       return B.build();
     };
     const litterMat = leafMaterial('pinnate', 100, { trans: 0.18, flutter: 0, rough: 0.86, normalScale: 1.35, snowAmt: 1, foliage: false });
@@ -408,7 +419,7 @@ class World {
   /* ---------- distant treeline: real generated trees baked to impostor cards ---------- */
   buildBackdrop(o) {
     const { season, species, quality, seed, inner } = o;
-    const key = species.join() + season + this.skyU.uSunDir.value.toArray().map((v) => v.toFixed(2)).join();
+    const key = species.join() + season + quality + this.skyU.uSunDir.value.toArray().map((v) => v.toFixed(1)).join();
     if (key === this.backKey && inner === this.backInner) return;
     this.backKey = key; this.backInner = inner;
     this.backdrop.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } });
@@ -514,13 +525,12 @@ class World {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const mat = new THREE.PointsMaterial({
-        map: dotTexture().clone(), size: snow ? 0.045 : ff ? (info.height < 0.8 ? 0.024 : 0.075) : 0.016,
+        map: dotTexture(), size: snow ? 0.045 : ff ? (info.height < 0.8 ? 0.024 : 0.075) : 0.016,
         transparent: true, depthWrite: false, opacity: snow ? 0.85 : ff ? 0.92 : 0.55,
         vertexColors: ff,
         color: snow ? 0xffffff : ff ? 0xffffff : new THREE.Color(2.2, 1.7, 0.9),
         blending: snow ? THREE.NormalBlending : THREE.AdditiveBlending,
       });
-      mat.map.needsUpdate = true;
       const pts = new THREE.Points(g, mat);
       pts.frustumCulled = false;
       this.particles = { obj: pts, data, H: top, type: kind };

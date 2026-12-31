@@ -11,7 +11,7 @@ const state = Object.assign({
   quality: coarse || Math.min(innerWidth, innerHeight) < 600 ? 'media' : 'alta',
 }, TEST || {});
 
-const MEDITERRANEAN = ['olivo', 'palmera', 'limonero', 'naranjo', 'higuera', 'lavanda', 'agave', 'cipres', 'pino', 'amapola'];
+const MEDITERRANEAN = ['olivo', 'palmera', 'limonero', 'naranjo', 'higuera', 'lavanda', 'agave', 'cipres', 'pino', 'amapola', 'romero', 'tomillo', 'salvia'];
 const BACKDROPS = (sp) => (sp === 'palmera' ? ['palmera', 'pino', 'cipres']
   : sp === 'baobab' ? ['baobab', 'olivo', 'palmera']
   : sp === 'secuoya' ? ['secuoya', 'abeto_alpino', 'pino']
@@ -20,6 +20,7 @@ const BACKDROPS = (sp) => (sp === 'palmera' ? ['palmera', 'pino', 'cipres']
   : SPECIES[sp]?.biome === 'wetland' ? ['sauce', 'abedul', 'roble']
   : SPECIES[sp]?.group === 'Hongos' ? ['roble', 'abedul', 'pino']
   : SPECIES[sp]?.group === 'Verduras y hortalizas' ? ['manzano', 'olivo', 'cipres']
+  : SPECIES[sp]?.group === 'Hierbas y medicinales' ? ['olivo', 'cipres', 'manzano']
   : MEDITERRANEAN.includes(sp) ? ['pino', 'olivo', 'cipres']
   : sp === 'bambu' || sp === 'monstera' ? ['roble', 'bambu', 'arce'] : ['roble', 'arce', 'pino']);
 const COMPANIONS = {
@@ -47,6 +48,10 @@ const COMPANIONS = {
   helecho_estelar: ['mycena_luz', 'loto_invernadero', 'roble_cristal'],
   flor_luna: ['setas_hadas', 'helecho_estelar', 'arbol_almas'],
   espiral_pandora: ['flor_luna', 'loto_invernadero', 'arbol_almas'],
+  /* medicinal & aromatic herbs */
+  romero: ['tomillo', 'salvia', 'lavanda'], menta: ['albahaca', 'manzanilla', 'calendula'], albahaca: ['tomatera', 'menta', 'romero'],
+  manzanilla: ['calendula', 'equinacea', 'amapola'], tomillo: ['romero', 'salvia', 'lavanda'], salvia: ['romero', 'tomillo', 'lavanda'],
+  calendula: ['manzanilla', 'equinacea', 'albahaca'], equinacea: ['manzanilla', 'calendula', 'lavanda'],
   /* desert, shrubs, wetlands & exotic trees */
   saguaro: ['nopal', 'agave', 'arbol_josue'], nopal: ['saguaro', 'aloe', 'agave'], arbol_josue: ['saguaro', 'nopal', 'aloe'], aloe: ['nopal', 'agave', 'saguaro'],
   hortensia: ['rosal_arbustivo', 'lavanda', 'helecho'], zarzamora: ['enebro', 'helecho', 'roble'], enebro: ['abeto_alpino', 'pino', 'zarzamora'], rosal_arbustivo: ['hortensia', 'lavanda', 'amapola'],
@@ -74,7 +79,7 @@ function init() {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.debug.checkShaderErrors = true;
+  renderer.debug.checkShaderErrors = !!TEST;
   MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   world = new World(renderer);
   post = new Post(renderer);
@@ -88,7 +93,7 @@ function init() {
   return true;
 }
 
-const pixelRatio = () => Math.min(window.devicePixelRatio || 1, state.quality === 'ultra' ? 2.0 : state.quality === 'alta' ? 1.75 : state.quality === 'media' ? 1.35 : 1);
+const pixelRatio = () => Math.min(window.devicePixelRatio || 1, state.quality === 'ultra' ? 2.0 : state.quality === 'alta' ? 1.5 : state.quality === 'media' ? 1.25 : 1);
 function resize() {
   const st = $('#stage');
   const w = Math.max(2, st.clientWidth), h = Math.max(2, st.clientHeight), pr = TEST ? 1 : pixelRatio();
@@ -96,7 +101,7 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  post.setSize(Math.round(w * pr), Math.round(h * pr), state.quality === 'baja' ? 2 : 4);
+  post.setSize(Math.round(w * pr), Math.round(h * pr), state.quality === 'baja' ? 0 : state.quality === 'media' ? 2 : 4);
 }
 
 /* ---------- camera framing ---------- */
@@ -112,6 +117,9 @@ function frame() {
   if (state.species === 'helecho_estelar' || state.species === 'flor_luna' || state.species === 'espiral_pandora' || state.species === 'loto_invernadero') { el = 16; az = 18; d *= 0.90; ty = h * 0.45; }
   if (sp.group === 'Verduras y hortalizas') {
     el = macro ? 26 : 15; az = 18; d *= macro ? 0.92 : 0.96; ty = h * 0.44;
+  }
+  if (sp.group === 'Hierbas y medicinales') {
+    el = macro ? 24 : 18; az = 18; d *= 0.88; ty = h * 0.44;
   }
   if (state.species === 'nenufar') { el = 28; az = 18; d *= 0.88; ty = h * 0.35; }
   if (state.species === 'bonsai' || state.species === 'aloe') { el = 18; az = 16; d *= 0.88; ty = h * 0.46; }
@@ -146,7 +154,7 @@ function clonePlant(p) {
     } else c = new THREE.Mesh(m.geometry, m.material);
     c.customDepthMaterial = m.customDepthMaterial;
     c.castShadow = c.receiveShadow = true;
-    c.frustumCulled = false;
+    c.frustumCulled = true;
     g.add(c);
   });
   return g;
@@ -201,7 +209,7 @@ function buildGrove() {
   };
   const tag = (p, sp) => { p.species = sp; return p; };
   const [c1, c2, c3] = COMPANIONS[state.species] || ['olivo', 'lavanda', 'cipres'];
-  const low = (sp) => SPECIES[sp].group === 'Flores' || SPECIES[sp].group === 'Hongos' || (SPECIES[sp].group === 'Verduras y hortalizas' && sp !== 'maiz') || sp === 'helecho' || sp === 'agave' || sp === 'mycena_luz' || sp === 'setas_hadas' || sp === 'helecho_estelar' || sp === 'flor_luna' || sp === 'espiral_pandora';
+  const low = (sp) => SPECIES[sp].group === 'Flores' || SPECIES[sp].group === 'Hongos' || SPECIES[sp].group === 'Hierbas y medicinales' || (SPECIES[sp].group === 'Verduras y hortalizas' && sp !== 'maiz') || sp === 'helecho' || sp === 'agave' || sp === 'mycena_luz' || sp === 'setas_hadas' || sp === 'helecho_estelar' || sp === 'flor_luna' || sp === 'espiral_pandora';
   const macro = main.height < 0.65 && !isVine;
   if (isVine) {
     [c1, c2, c3].forEach((sp, k) => place([tag(variant(sp, state.seed + 31 + k, 0.9), sp)], Math.round((low(sp) ? 30 : 7) * q), low(sp) ? 3 : 7, low(sp) ? 14 : 30, 0.8));
@@ -263,7 +271,9 @@ function fitLight() {
 function updateLabel() {
   const s = SPECIES[state.species], i = plant.info;
   $('#latin').textContent = s.latin;
-  const fruitNote = i.fruits > 0 && (s.group === 'Árboles frutales' || s.group === 'Verduras y hortalizas') ? ` · ${fmt(i.fruits)} ${i.fruits === 1 ? 'fruto' : 'frutos'}` : '';
+  const fruitNote = (s.group === 'Árboles frutales' || s.group === 'Verduras y hortalizas' || s.group === 'Hierbas y medicinales')
+    ? (i.fruits > 0 ? ` · ${fmt(i.fruits)} ${i.fruits === 1 ? 'fruto' : 'frutos'}` : i.flowers > 0 ? ` · ${fmt(i.flowers)} flores` : '')
+    : '';
   $('#common').textContent = `${s.name} · ${s.family}${fruitNote}`;
   $('#mHeight').textContent = i.height >= 1.5 ? `${fmt(i.height, 1)} m` : `${fmt(i.height * 100)} cm`;
   $('#mHeightK').textContent = s.vine ? 'Soporte' : 'Altura';
@@ -330,11 +340,13 @@ const _cCorrupt = new THREE.Color(0xd81e5b), _cWither = new THREE.Color(0x9a7a4a
 function syncPlayBtn() {
   const b = $('#play');
   if (b) b.textContent = playing ? 'Pausar' : 'Ver crecer';
+  window.__syncTimeline?.();
 }
 function syncRecoverBtn() {
   const b = $('#playRecover'), r = $('#resetRecover');
   if (b) b.textContent = recovering ? 'Pausar' : (state.health === 'corrompido' ? 'Purificar' : 'Revivir');
   if (r) r.textContent = state.health === 'corrompido' ? 'Corromper (0 %)' : 'Marchitar (0 %)';
+  window.__syncTimeline?.();
 }
 function applyHealthLights() {
   if (!plant?.lights?.length) return;
@@ -390,6 +402,7 @@ function setAge(v) {
   }
   const el = $('#age');
   if (el) { el.value = state.age; $('output[for="age"]').textContent = `${Math.round(state.age * 100)} %`; }
+  window.__syncTimeline?.();
 }
 function vineUI() {
   const vine = !!SPECIES[state.species].vine;
@@ -480,6 +493,7 @@ function draw() {
   });
 }
 function step(now) {
+  if (document.hidden) { last = now; return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   time += dt;
@@ -1130,7 +1144,13 @@ function exportTree(withAnim = state.exportAnim, targetPlant = plant) {
     }
     animations.push(new THREE.AnimationClip('Viento', 4.0, [new THREE.QuaternionKeyframeTrack('planta_viento.quaternion', wTimes, wVals)]));
   }
-  return { root, animations };
+  const dispose = () => {
+    disposeGroup(root);
+    for (const t of texCache.values()) t.dispose();
+    texCache.clear();
+    if (corruptVeinTex) { corruptVeinTex.dispose(); corruptVeinTex = null; }
+  };
+  return { root, animations, dispose };
 }
 /* store-only multi-file ZIP (compatible with standard tools, Mitsuba 3 packages and viewer downloads) */
 function zipMany(files) {
@@ -1322,7 +1342,8 @@ async function texToPNGBytes(tex, maxSize = 1024) {
   return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }
 async function buildMitsubaScene() {
-  const { root } = exportTree(false);
+  const exp = exportTree(false);
+  const { root } = exp;
   const files = [];
   const texFiles = new Map();
   const addTex = async (tex, key) => {
@@ -1534,6 +1555,7 @@ async function buildMitsubaScene() {
     '',
   ].join('\n');
   files.push({ name: 'render_mitsuba.py', bytes: pyScript });
+  exp.dispose();
 
   return { blob: zipMany(files), xml: xmlStr, fileCount: files.length };
 }
@@ -1556,10 +1578,10 @@ async function saveMitsuba() {
 }
 function buildGLB(withAnim = state.exportAnim, targetPlant = plant) {
   return new Promise((resolve, reject) => {
-    const { root, animations } = exportTree(withAnim, targetPlant);
-    new THREE.GLTFExporter().parse(root, resolve, reject, {
+    const exp = exportTree(withAnim, targetPlant);
+    new THREE.GLTFExporter().parse(exp.root, (res) => { exp.dispose(); resolve(res); }, (err) => { exp.dispose(); reject(err); }, {
       binary: true, trs: true, maxTextureSize: 1024,
-      animations: withAnim ? animations : [],
+      animations: withAnim ? exp.animations : [],
     });
   });
 }
@@ -1595,7 +1617,7 @@ function syncHourUI() {
 }
 function initUI() {
   const box = $('#species');
-  const order = ['Árboles', 'Árboles frutales', 'Fantasía y bosque encantado', 'Hongos', 'Verduras y hortalizas', 'Desierto y suculentas', 'Arbustos y matorrales', 'Acuáticas y ribera', 'Plantas', 'Flores', 'Enredaderas'];
+  const order = ['Árboles', 'Árboles frutales', 'Fantasía y bosque encantado', 'Hongos', 'Verduras y hortalizas', 'Hierbas y medicinales', 'Desierto y suculentas', 'Arbustos y matorrales', 'Acuáticas y ribera', 'Plantas', 'Flores', 'Enredaderas'];
   const groups = new Map();
   for (const g of order) groups.set(g, []);
   for (const [key, s] of Object.entries(SPECIES)) {
@@ -1666,14 +1688,16 @@ function initUI() {
   slider('density', 'density', pct, () => regenerate({ dressing: false, animate: false }), 260);
   slider('chaos', 'chaos', pct, () => regenerate({ dressing: false, animate: false }), 260);
   slider('droop', 'droop', (v) => (v > 0 ? '+' : '') + Math.round(v * 100), () => regenerate({ dressing: false, animate: false }), 260);
-  slider('wind', 'wind', (v) => (v < 0.05 ? 'calma' : v < 0.9 ? 'brisa' : v < 1.7 ? 'viento' : 'temporal'), () => (SHARED.uWind.value = state.wind));
-  let envFrame = 0;
+  slider('wind', 'wind', (v) => (v < 0.05 ? 'calma' : v < 0.9 ? 'brisa' : v < 1.7 ? 'viento' : 'temporal'), () => { SHARED.uWind.value = state.wind; window.__syncTimeline?.(); });
+  let envFrame = 0, envTimer = 0;
   const hourText = (v) => `${Math.floor(v)}:${String(Math.floor((v % 1) * 60)).padStart(2, '0')}`;
   slider('hour', 'hour', hourText, () => {
     autoNight = false;
-    if (!envFrame) envFrame = requestAnimationFrame(() => { envFrame = 0; world.setTime(state.hour); });
+    if (!envFrame) envFrame = requestAnimationFrame(() => { envFrame = 0; world.setTime(state.hour, { updateEnv: false }); });
+    clearTimeout(envTimer);
+    envTimer = setTimeout(() => world.updateEnv(), 140);
     clearTimeout(slider.back);
-    slider.back = setTimeout(() => { world.backKey = null; buildBackdrop(); }, 350);
+    slider.back = setTimeout(() => buildBackdrop(), 600);
   });
 
   const toggle = (id, key) => {
